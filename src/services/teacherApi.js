@@ -1,20 +1,26 @@
 import { supabase } from '../lib/supabase.js'
 
 async function callTeacherFunction(payload, token) {
-  if (!supabase) throw new Error('Supabase haijaunganishwa. Weka VITE_SUPABASE_URL na VITE_SUPABASE_PUBLISHABLE_KEY.')
+  if (!supabase) throw new Error('Supabase haijaunganishwa. Weka mipangilio kwenye .env.local.')
+  
   const { data, error } = await supabase.functions.invoke('teacher-api', {
     body: payload,
     headers: token ? { 'x-teacher-session': token } : {},
   })
+  
   if (error) throw new Error(error.message || 'Ombi halikufanikiwa.')
   if (data?.error) throw new Error(data.error)
   return data
 }
 
 export const teacherApi = {
-  login: (fullName, pin) => callTeacherFunction({ action: 'login', fullName, pin }),
+  login: (pin) => callTeacherFunction({ action: 'login', pin }),
   logout: (token) => callTeacherFunction({ action: 'logout' }, token),
   dashboard: (token) => callTeacherFunction({ action: 'dashboard' }, token),
   saveMark: (token, entry) => callTeacherFunction({ action: 'save_mark', entry }, token),
   completeSubject: (token, requestSubjectId) => callTeacherFunction({ action: 'complete_subject', requestSubjectId }, token),
+  
+  // Function mpya ya update profile + picha
+  updateProfile: (token, updates, imageBase64 = null) => 
+    callTeacherFunction({ action: 'update_profile', updates, imageBase64 }, token)
 }

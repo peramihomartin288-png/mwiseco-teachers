@@ -2,4 +2,7 @@ node_modules
 dist
 .env
 .env.local
-.DS_Store
+.DS_Storeteacher-api-code.json
+teacher-api.ts
+teacher-api.zip
+deploy_teacher/
