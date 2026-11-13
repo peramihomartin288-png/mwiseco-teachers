@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import './Requests.css'
@@ -13,7 +13,6 @@ export default function Requests() {
   const assigned = data?.requests || []
   const selected = assigned.find(item => item.id === selectedId) || null
   const students = selected?.students || []
-  const savedCount = useMemo(() => students.filter(s => s.mark !== null && s.mark !== undefined).length, [students])
 
   function selectRequest(item) {
     setSelectedId(item.id)
