@@ -54,7 +54,7 @@ export default function Profile() {
   }
 
   const avatarContent = previewImage ? (
-    <img src={previewImage} alt="Profile" style={{width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%'}} />
+    <img src={previewImage} alt="Profile" style={{width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%'}} />
   ) : (
     formData.full_name?.charAt(0) || 'M'
   )
