@@ -22,7 +22,10 @@ export default function Notifications() {
   async function loadMessages() {
     try {
       const result = await teacherApi.staffMessages(token)
-      setMessages(result.messages || [])
+      const rows = result.messages || []
+      const unreadIncoming = rows.filter(item => item.sender_type === 'secretary' && !item.read_at)
+      await Promise.all(unreadIncoming.map(item => teacherApi.readStaffMessage(token, item.id)))
+      setMessages(rows.map(item => unreadIncoming.some(unread => unread.id === item.id) ? { ...item, read_at: new Date().toISOString() } : item))
     } catch (e) { setError(e.message) }
   }
 
