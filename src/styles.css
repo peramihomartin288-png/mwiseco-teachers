@@ -86,7 +86,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .menu-btn { background: transparent; border: none; color: var(--text); font-size: 24px; cursor: pointer; padding: 4px; }
 .topbar-right { display: flex; align-items: center; gap: 16px; }
-.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--border); display: grid; place-items: center; font-size: 14px; font-weight: 600; color: #fff; }
+.avatar { width: 40px; height: 40px; border-radius: 12px; overflow: hidden; background: var(--border); display: grid; place-items: center; font-size: 14px; font-weight: 600; color: #fff; }
 
 .content { padding: 32px 24px; max-width: 1000px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 24px; }
 .page-title { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
