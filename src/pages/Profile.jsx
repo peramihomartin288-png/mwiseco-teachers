@@ -44,7 +44,7 @@ export default function Profile() {
     setError('')
     setNotice('')
     setSaving(true)
-    const base64Image = previewImage.startsWith('data:image') ? previewImage : null
+    const base64Image = (previewImage || '').startsWith('data:image') ? previewImage : null
 
     try {
       const result = await teacherApi.updateProfile(token, {
