@@ -401,25 +401,16 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
   const entry = body.entry && typeof body.entry === "object" ? body.entry as Record<string, unknown> : {}
   const requestSubjectId = String(entry.requestSubjectId ?? "")
   const studentId = String(entry.studentId ?? "")
-  const studentNumberInput = String(entry.studentNumber ?? "").trim()
-  const studentNameInput = String(entry.studentName ?? "").trim()
   const marks = Number(entry.marks)
-  if ((!studentId && (!studentNumberInput || !studentNameInput)) ||
-      studentNumberInput.length > 80 || studentNameInput.length > 180 ||
-      !Number.isFinite(marks) || marks < 0 || marks > 100) {
-    return json({ error: "Weka mwanafunzi sahihi na alama kati ya 0–100." }, 400)
+  if (!/^[0-9a-f-]{36}$/i.test(studentId) || !Number.isFinite(marks) || marks < 0 || marks > 100) {
+    return json({ error: "Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100." }, 400)
   }
   const assigned = await assignedSubject(requestSubjectId, profileId)
   if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403)
-  let studentNumber = studentNumberInput
-  let studentName = studentNameInput
-  if (studentId) {
-    if (!/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "Mwanafunzi si sahihi." }, 400)
-    const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")
-    if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
-    studentNumber = String(roster[0].student_number)
-    studentName = String(roster[0].student_name)
-  }
+  const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")
+  if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
+  const studentNumber = String(roster[0].student_number)
+  const studentName = String(roster[0].student_name)
   const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
   if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
 
