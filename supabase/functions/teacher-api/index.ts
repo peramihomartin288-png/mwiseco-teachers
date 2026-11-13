@@ -325,7 +325,7 @@ async function handleDashboard(profileId: string): Promise<Response> {
       profileId + "&request_subject_id=" + inFilter(subjectIds))
     : []
   const rosterRows = subjectIds.length
-    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&request_subject_id=" + inFilter(subjectIds) + "&order=student_name.asc")
+    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&request_subject_id=" + inFilter(subjectIds) + "&order=student_number.asc")
     : []
   const markRows = subjectIds.length
     ? await rows("teacher_result_entries?select=id,request_subject_id,student_id,student_number,student_name,marks&profile_id=eq." + profileId + "&request_subject_id=" + inFilter(subjectIds))
