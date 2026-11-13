@@ -4,7 +4,7 @@ import { teacherApi } from '../services/teacherApi.js'
 import './Profile.css'
 
 export default function Profile() {
-  const { teacher, token, refresh } = useOutletContext()
+  const { teacher, setTeacher, token, refresh } = useOutletContext()
   const [isEditing, setIsEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -17,6 +17,7 @@ export default function Profile() {
     bio: teacher?.bio || '',
   })
   const [previewImage, setPreviewImage] = useState(teacher?.image_url || '')
+  const [imageLoadFailed, setImageLoadFailed] = useState(false)
 
   function handleImageChange(e) {
     const file = e.target.files?.[0]
@@ -32,6 +33,7 @@ export default function Profile() {
       return
     }
     setError('')
+    setImageLoadFailed(false)
     const reader = new FileReader()
     reader.onloadend = () => setPreviewImage(String(reader.result || ''))
     reader.readAsDataURL(file)
@@ -45,14 +47,16 @@ export default function Profile() {
     const base64Image = previewImage.startsWith('data:image') ? previewImage : null
 
     try {
-      await teacherApi.updateProfile(token, {
+      const result = await teacherApi.updateProfile(token, {
         full_name: formData.full_name.trim(),
         bio: formData.bio.trim(),
       }, base64Image)
+      if (result?.teacher) setTeacher(result.teacher)
       setNotice('Taarifa zako zimehifadhiwa!')
       setIsEditing(false)
       await refresh()
       setPreviewImage(null)
+      setImageLoadFailed(false)
     } catch (e) {
       setError(e.message)
     } finally {
@@ -61,8 +65,8 @@ export default function Profile() {
   }
 
   const imageUrl = previewImage || teacher?.image_url || ''
-  const avatarContent = imageUrl ? (
-    <img className="profile-photo" src={imageUrl} alt="Picha ya wasifu" />
+  const avatarContent = imageUrl && !imageLoadFailed ? (
+    <img className="profile-photo" src={imageUrl} alt="Picha ya wasifu" onError={() => setImageLoadFailed(true)} />
   ) : (
     formData.full_name?.charAt(0) || 'M'
   )
@@ -118,7 +122,7 @@ export default function Profile() {
             </label>
             <div className="edit-actions">
               <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Inahifadhi…' : 'Hifadhi Taarifa'}</button>
-              <button type="button" className="btn-secondary" onClick={() => { setIsEditing(false); setPreviewImage(teacher?.image_url || '') }} disabled={saving}>Ghairi</button>
+              <button type="button" className="btn-secondary" onClick={() => { setIsEditing(false); setPreviewImage(teacher?.image_url || ''); setImageLoadFailed(false) }} disabled={saving}>Ghairi</button>
             </div>
           </form>
         </div>
