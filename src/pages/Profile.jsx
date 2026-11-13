@@ -10,7 +10,6 @@ export default function Profile() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   
-  // Hali ya fomu
   const [formData, setFormData] = useState({
     full_name: teacher?.full_name || '',
     subject: teacher?.subject || '',
@@ -19,33 +18,41 @@ export default function Profile() {
   })
   const [previewImage, setPreviewImage] = useState(teacher?.image_url || '')
 
-  // Kushughulikia picha iliyochaguliwa
   function handleImageChange(e) {
-    const file = e.target.files[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => setPreviewImage(reader.result) // Inaonyesha picha kabla ya kuhifadhi
-      reader.readAsDataURL(file)
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Tumia picha ya JPG, PNG au WebP.')
+      e.target.value = ''
+      return
     }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Picha isizidi MB 5.')
+      e.target.value = ''
+      return
+    }
+    setError('')
+    const reader = new FileReader()
+    reader.onloadend = () => setPreviewImage(String(reader.result || ''))
+    reader.readAsDataURL(file)
   }
 
   async function handleSave(e) {
-    e.preventDefault(); setError(''); setNotice(''); setSaving(true)
-    
-    // Kama picha imebadilishwa (inaanza na data:image), tunaipitisha kwenye API
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setSaving(true)
     const base64Image = previewImage.startsWith('data:image') ? previewImage : null
 
     try {
       await teacherApi.updateProfile(token, {
         full_name: formData.full_name.trim(),
-        subject: formData.subject.trim(),
-        role: formData.role.trim(),
         bio: formData.bio.trim(),
       }, base64Image)
-      
       setNotice('Taarifa zako zimehifadhiwa!')
       setIsEditing(false)
-      await refresh() 
+      await refresh()
+      setPreviewImage(null)
     } catch (e) {
       setError(e.message)
     } finally {
@@ -53,8 +60,9 @@ export default function Profile() {
     }
   }
 
-  const avatarContent = previewImage ? (
-    <img src={previewImage} alt="Profile" style={{width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%'}} />
+  const imageUrl = previewImage || teacher?.image_url || ''
+  const avatarContent = imageUrl ? (
+    <img className="profile-photo" src={imageUrl} alt="Picha ya wasifu" />
   ) : (
     formData.full_name?.charAt(0) || 'M'
   )
@@ -81,18 +89,18 @@ export default function Profile() {
           <h3 style={{marginBottom: '16px'}}>Hariri Taarifa Zako</h3>
           <form className="edit-form" onSubmit={handleSave}>
             <div style={{display: 'flex', gap: '20px', alignItems: 'center', marginBottom: '16px'}}>
-              <div className="profile-avatar-large" style={{width: '80px', height: '80px', fontSize: '24px'}}>
+              <div className="profile-avatar-large profile-avatar-edit">
                 {avatarContent}
               </div>
               <div>
                 <label style={{marginBottom: '8px', display: 'block', fontSize: '13px'}}>Badilisha Picha</label>
-                <input 
-                  type="file" 
-                  accept="image/*"
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handleImageChange}
                   style={{padding: '8px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text)', width: '100%'}}
                 />
-                <small className="muted" style={{textAlign: 'left', display: 'block', marginTop: '8px'}}>Chagua picha kutoka kwenye simu yako.</small>
+                <small className="muted" style={{textAlign: 'left', display: 'block', marginTop: '8px'}}>JPG, PNG au WebP; isizidi MB 5. Picha nzima itaonekana.</small>
               </div>
             </div>
 
@@ -100,17 +108,17 @@ export default function Profile() {
               <input value={formData.full_name} onChange={e => setFormData({...formData, full_name: e.target.value})} required />
             </label>
             <label>Cheo / Wajibu
-              <input value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} required />
+              <input value={formData.role} readOnly />
             </label>
             <label>Somo / Idara
-              <input value={formData.subject} onChange={e => setFormData({...formData, subject: e.target.value})} required />
+              <input value={formData.subject} readOnly />
             </label>
             <label>Maelezo Mafupi (Bio)
               <textarea value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} rows="4" style={{padding: '12px', borderRadius: '8px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', fontFamily: 'inherit'}} />
             </label>
             <div className="edit-actions">
               <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Inahifadhi…' : 'Hifadhi Taarifa'}</button>
-              <button type="button" className="btn-secondary" onClick={() => setIsEditing(false)} disabled={saving}>Ghairi</button>
+              <button type="button" className="btn-secondary" onClick={() => { setIsEditing(false); setPreviewImage(teacher?.image_url || '') }} disabled={saving}>Ghairi</button>
             </div>
           </form>
         </div>
@@ -144,9 +152,7 @@ export default function Profile() {
             </div>
             <div className="detail-box bio-box">
               <div className="detail-label">Maelezo Mafupi (Bio)</div>
-              <div className="bio-text">
-                {teacher?.bio || 'Hakuna maelezo yaliyowekwa bado.'}
-              </div>
+              <div className="bio-text">{teacher?.bio || 'Hakuna maelezo yaliyowekwa bado.'}</div>
             </div>
           </div>
         </>
