@@ -7,12 +7,17 @@ const SESSION_KEY = 'mwiseco_teacher_session'
 
 export default function Layout({ teacher, token, onLogout }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [currentTeacher, setCurrentTeacher] = useState(teacher)
   const [data, setData] = useState({ requests: [], notifications: [] })
   const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    try { setData(await teacherApi.dashboard(token)) }
+    try {
+      const result = await teacherApi.dashboard(token)
+      setData(result)
+      if (result?.teacher) setCurrentTeacher(result.teacher)
+    }
     catch (e) { console.error(e) }
     finally { setLoading(false) }
   }, [token])
@@ -53,12 +58,12 @@ export default function Layout({ teacher, token, onLogout }) {
         <header className="topbar">
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>☰</button>
           <div className="topbar-right">
-             <div className="avatar">{teacher?.image_url ? <img src={teacher.image_url} alt="Avatar" style={{width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover"}} /> : (teacher?.full_name?.charAt(0) || "M")}</div>
+             <div className="avatar">{currentTeacher?.image_url ? <img src={currentTeacher.image_url} alt="" onError={e => { e.currentTarget.style.display = "none"; e.currentTarget.parentElement.textContent = currentTeacher?.full_name?.charAt(0) || "M" }} style={{width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", display: "block"}} /> : (currentTeacher?.full_name?.charAt(0) || "M")}</div>
           </div>
         </header>
 
         <main className="content">
-          <Outlet context={{ teacher, token, data, loading, refresh }} />
+          <Outlet context={{ teacher: currentTeacher, setTeacher: setCurrentTeacher, token, data, loading, refresh }} />
         </main>
       </div>
     </div>
