@@ -324,6 +324,12 @@ async function handleDashboard(profileId: string): Promise<Response> {
     ? await rows("teacher_result_progress?select=id,request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." +
       profileId + "&request_subject_id=" + inFilter(subjectIds))
     : []
+  const rosterRows = subjectIds.length
+    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&request_subject_id=" + inFilter(subjectIds) + "&order=student_name.asc")
+    : []
+  const markRows = subjectIds.length
+    ? await rows("teacher_result_entries?select=id,request_subject_id,student_id,student_number,student_name,marks&profile_id=eq." + profileId + "&request_subject_id=" + inFilter(subjectIds))
+    : []
   const [legacyNotifications, staffNotifications] = await Promise.all([
     rows("teacher_notifications?select=id,title,message,read_at,created_at&profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
     rows("staff_notifications?select=id,title,message,read_at,created_at,event_type,payload&recipient_type=eq.teacher&recipient_profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
@@ -336,6 +342,10 @@ async function handleDashboard(profileId: string): Promise<Response> {
       ...item,
       request: requestRows.find((request) => request.id === item.request_id) ?? null,
       progress: progressRows.find((progress) => progress.request_subject_id === item.id) ?? null,
+      students: rosterRows.filter((student) => student.request_subject_id === item.id).map((student) => ({
+        ...student,
+        mark: markRows.find((mark) => mark.student_id === student.student_id || mark.student_number === student.student_number)?.marks ?? null,
+      })),
     }))
     .filter((item) => item.request?.status !== "closed")
   return json({ teacher: profile, requests, notifications, progress: progressRows })
@@ -390,15 +400,26 @@ async function updateProgress(requestSubjectId: string, profileId: string, compl
 async function handleSaveMark(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const entry = body.entry && typeof body.entry === "object" ? body.entry as Record<string, unknown> : {}
   const requestSubjectId = String(entry.requestSubjectId ?? "")
-  const studentNumber = String(entry.studentNumber ?? "").trim()
-  const studentName = String(entry.studentName ?? "").trim()
+  const studentId = String(entry.studentId ?? "")
+  const studentNumberInput = String(entry.studentNumber ?? "").trim()
+  const studentNameInput = String(entry.studentName ?? "").trim()
   const marks = Number(entry.marks)
-  if (!studentNumber || studentNumber.length > 80 || !studentName || studentName.length > 180 ||
+  if ((!studentId && (!studentNumberInput || !studentNameInput)) ||
+      studentNumberInput.length > 80 || studentNameInput.length > 180 ||
       !Number.isFinite(marks) || marks < 0 || marks > 100) {
-    return json({ error: "Jaza taarifa sahihi za mwanafunzi na alama kati ya 0–100." }, 400)
+    return json({ error: "Weka mwanafunzi sahihi na alama kati ya 0–100." }, 400)
   }
   const assigned = await assignedSubject(requestSubjectId, profileId)
   if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403)
+  let studentNumber = studentNumberInput
+  let studentName = studentNameInput
+  if (studentId) {
+    if (!/^[0-9a-f-]{36}$/i.test(studentId)) return json({ error: "Mwanafunzi si sahihi." }, 400)
+    const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")
+    if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
+    studentNumber = String(roster[0].student_number)
+    studentName = String(roster[0].student_name)
+  }
   const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
   if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
 
@@ -409,6 +430,7 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
     {
       request_subject_id: requestSubjectId,
       profile_id: profileId,
+      student_id: studentId || null,
       student_number: studentNumber,
       student_name: studentName,
       marks,
