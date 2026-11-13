@@ -22,6 +22,10 @@ export default function Layout({ teacher, token, onLogout }) {
     finally { setLoading(false) }
   }, [token])
 
+  useEffect(() => {
+    if (teacher) setCurrentTeacher(teacher)
+  }, [teacher])
+
   useEffect(() => { refresh() }, [refresh])
 
   // Sasisha muda kila mtu anapofanya kitu (kubonyeza, kusogeza, n.k.)
@@ -58,7 +62,19 @@ export default function Layout({ teacher, token, onLogout }) {
         <header className="topbar">
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>☰</button>
           <div className="topbar-right">
-             <div className="avatar">{currentTeacher?.image_url ? <img src={currentTeacher.image_url} alt="" onError={e => { e.currentTarget.style.display = "none"; e.currentTarget.parentElement.textContent = currentTeacher?.full_name?.charAt(0) || "M" }} style={{width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", display: "block"}} /> : (currentTeacher?.full_name?.charAt(0) || "M")}</div>
+             <div className="avatar" key={currentTeacher?.image_url || currentTeacher?.id || "teacher-avatar"}>
+               {currentTeacher?.image_url ? (
+                 <img
+                   src={currentTeacher.image_url}
+                   alt={currentTeacher?.full_name || "Picha ya mwalimu"}
+                   onError={(e) => {
+                     console.error("Navbar profile image failed to load:", currentTeacher.image_url)
+                     e.currentTarget.style.display = "none"
+                   }}
+                   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", borderRadius: "50%" }}
+                 />
+               ) : (currentTeacher?.full_name?.charAt(0) || "M")}
+             </div>
           </div>
         </header>
 
