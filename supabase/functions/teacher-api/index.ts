@@ -448,6 +448,11 @@ async function handleComplete(body: Record<string, unknown>, profileId: string):
   if (!assigned) return json({ error: "Huna ruhusa ya kukamilisha somo hili." }, 403)
   const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
   if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
+  const roster = await rows("result_request_students?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId))
+  const marks = await rows("teacher_result_entries?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&profile_id=eq." + encodeURIComponent(profileId))
+  if (!roster.length || marks.length < roster.length) {
+    return json({ error: "Huwezi kumaliza kabla ya kuhifadhi alama za wanafunzi wote." }, 409)
+  }
   await updateProgress(requestSubjectId, profileId, true)
   await notifySecretary(
     "Mwalimu amekamilisha somo",
