@@ -53,23 +53,22 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mwiseco-teachers-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/mwiseco-teachers-release.jks" >> "$GITHUB_ENV"
 
-      - name: Verify signing key alias
+      - name: Read exact signing key alias from keystore
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          echo "Aliases found in the uploaded keystore:"
-          keytool -list -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^ *\([^,]*\),.*/  - \1/p'
-          if ! keytool -list -v -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -Fq "Alias name: $ANDROID_KEY_ALIAS"; then
-            echo "::error::ANDROID_KEY_ALIAS does not match an alias in the uploaded keystore. Update the GitHub secret to one of the aliases listed above."
+          ALIAS="$(keytool -list -v -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^Alias name: //p' | head -n 1)"
+          if [ -z "$ALIAS" ]; then
+            echo "::error::No alias could be read from the uploaded keystore."
             exit 1
           fi
+          printf 'ANDROID_KEY_ALIAS=%s\\n' "$ALIAS" >> "$GITHUB_ENV"
+          printf 'Using keystore alias: <%s>\\n' "$ALIAS"
 
       - name: Build signed release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
