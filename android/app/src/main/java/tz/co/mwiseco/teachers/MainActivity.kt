@@ -1,6 +1,8 @@
 package tz.co.mwiseco.teachers
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -48,6 +50,9 @@ private fun MwisecoTeacherApp() {
     var dashboard by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var updateMessage by remember { mutableStateOf("") }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Navy, secondary = Blue, background = Page)) {
@@ -124,6 +129,26 @@ private fun MwisecoTeacherApp() {
                             Text(message, color = Color(0xFFB3261E), fontSize = 13.sp)
                         }
                     }
+                    Column(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)) {
+                        TextButton(enabled = !checkingUpdate, onClick = {
+                            scope.launch {
+                                checkingUpdate = true
+                                updateMessage = ""
+                                try {
+                                    val info = checkTeacherUpdate()
+                                    val code = info.optInt("version_code", 0)
+                                    if (info.optString("latest_version").isNotBlank() && code > BuildConfig.VERSION_CODE) {
+                                        val apk = info.optString("apk_url")
+                                        require(apk.startsWith("https://")) { "Link ya APK haipo." }
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apk)))
+                                    } else updateMessage = "Unatumia toleo la sasa (" + BuildConfig.VERSION_NAME + ")."
+                                } catch (e: Exception) {
+                                    updateMessage = e.message ?: "Imeshindikana kuangalia updates."
+                                } finally { checkingUpdate = false }
+                            }
+                        }) { Text(if (checkingUpdate) "Inaangalia updates…" else "Angalia updates") }
+                        if (updateMessage.isNotBlank()) Text(updateMessage, color = Color.Gray, fontSize = 12.sp)
+                    }
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
                             scope.launch {
@@ -198,3 +223,18 @@ private suspend fun teacherApi(payload: Map<String, String>, session: String? = 
             json
         } finally { connection.disconnect() }
     }
+
+private suspend fun checkTeacherUpdate(): JSONObject = withContext(Dispatchers.IO) {
+    val url = URL("https://raw.githubusercontent.com/peramihomartin288-png/mwiseco-releases/main/releases.json")
+    val connection = (url.openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 10000
+        readTimeout = 15000
+    }
+    try {
+        val code = connection.responseCode
+        require(code in 200..299) { "Imeshindikana kusoma taarifa za updates ($code)." }
+        val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        root.getJSONObject("apps").getJSONObject("teacher")
+    } finally { connection.disconnect() }
+}
