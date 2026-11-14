@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           echo "Aliases found in the uploaded keystore:"
           keytool -list -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^ *\([^,]*\),.*/  - \1/p'
-          if ! keytool -list -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -Fq "Alias name: $ANDROID_KEY_ALIAS"; then
+          if ! keytool -list -v -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -Fq "Alias name: $ANDROID_KEY_ALIAS"; then
             echo "::error::ANDROID_KEY_ALIAS does not match an alias in the uploaded keystore. Update the GitHub secret to one of the aliases listed above."
             exit 1
           fi
