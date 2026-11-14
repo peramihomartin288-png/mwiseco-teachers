@@ -2,6 +2,8 @@ name: Publish MWISECO Teachers APK release
 
 on:
   push:
+    branches:
+      - android-native
     tags:
       - "v*"
   workflow_dispatch:
@@ -61,7 +63,13 @@ jobs:
           VERSION_NAME_INPUT: ${{ inputs.version_name }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION_NAME="${GITHUB_REF_NAME#v}"; else VERSION_NAME="$VERSION_NAME_INPUT"; fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+          elif [ -n "${VERSION_NAME_INPUT:-}" ]; then
+            VERSION_NAME="$VERSION_NAME_INPUT"
+          else
+            VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+          fi
           VERSION_CODE="$GITHUB_RUN_NUMBER"
           cd android
           gradle assembleRelease --no-daemon \
