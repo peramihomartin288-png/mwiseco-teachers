@@ -53,6 +53,19 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mwiseco-teachers-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/mwiseco-teachers-release.jks" >> "$GITHUB_ENV"
 
+      - name: Verify signing key alias
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          echo "Aliases found in the uploaded keystore:"
+          keytool -list -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/^ *\([^,]*\),.*/  - \1/p'
+          if ! keytool -list -keystore "$RUNNER_TEMP/mwiseco-teachers-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -Fq "Alias name: $ANDROID_KEY_ALIAS"; then
+            echo "::error::ANDROID_KEY_ALIAS does not match an alias in the uploaded keystore. Update the GitHub secret to one of the aliases listed above."
+            exit 1
+          fi
+
       - name: Build signed release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
