@@ -6,49 +6,53 @@ import './Requests.css'
 export default function Requests() {
   const { data, token, loading, refresh } = useOutletContext()
   const [selected, setSelected] = useState(null)
-  const [studentName, setStudentName] = useState('')
-  const [studentNumber, setStudentNumber] = useState('')
+  const [studentId, setStudentId] = useState('')
   const [marks, setMarks] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   const assigned = data?.requests || []
+  const students = selected?.students || []
 
   async function save(e) {
-    e.preventDefault(); setNotice(''); setError('')
+    e.preventDefault()
+    setNotice('')
+    setError('')
     const score = Number(marks)
-    
-    if (!studentName.trim() || !studentNumber.trim() || !Number.isFinite(score) || score < 0 || score > 100) {
-      setError('Jaza jina, namba ya mwanafunzi na alama kati ya 0–100.'); return
+    if (!studentId || !Number.isFinite(score) || score < 0 || score > 100) {
+      setError('Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100.')
+      return
     }
-    
     setSaving(true)
     try {
-      await teacherApi.saveMark(token, { 
-        requestSubjectId: selected.id, 
-        studentName: studentName.trim(), 
-        studentNumber: studentNumber.trim(), 
-        marks: score 
+      await teacherApi.saveMark(token, {
+        requestSubjectId: selected.id,
+        studentId,
+        marks: score,
       })
-      setNotice('Alama zimehifadhiwa kikamilifu.')
-      setStudentName(''); setStudentNumber(''); setMarks('')
-      await refresh() // Inasasisha data ya dashboard na progress
-    } catch (e) { 
-      setError(e.message) 
-    } finally { 
-      setSaving(false) 
+      setNotice('Alama zimehifadhiwa kikamilifu kama rasimu.')
+      setStudentId('')
+      setMarks('')
+      await refresh()
+      setSelected((data?.requests || []).find(item => item.id === selected.id) || selected)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
     }
   }
 
   async function complete(item) {
-    if (!window.confirm('Unathibitisha kumaliza somo hili?')) return
-    try { 
+    setError('')
+    setNotice('')
+    try {
       await teacherApi.completeSubject(token, item.id)
-      setNotice('Ujumbe wa kukamilisha umetumwa kwa Mkuu wa Shule.')
-      await refresh() 
-    } catch (e) { 
-      setError(e.message) 
+      setNotice('Somo limekamilishwa. Taarifa imetumwa kwa Mkuu wa Shule.')
+      await refresh()
+      setSelected(null)
+    } catch (e) {
+      setError(e.message)
     }
   }
 
@@ -58,9 +62,8 @@ export default function Requests() {
     <>
       <div className="welcome">
         <h1 className="page-title">Maombi ya Matokeo</h1>
-        <p className="muted" style={{textAlign: 'left'}}>Chagua ombi ili kuingiza alama za wanafunzi.</p>
+        <p className="muted" style={{textAlign: 'left'}}>Chagua ombi, kisha chagua mwanafunzi kwenye orodha rasmi ili kuingiza alama.</p>
       </div>
-
       {error && <p className="alert error">{error}</p>}
       {notice && <p className="alert success">{notice}</p>}
 
@@ -69,7 +72,6 @@ export default function Requests() {
           <h2>Orodha ya Kazi</h2>
           <span className="count">{assigned.length}</span>
         </div>
-        
         {assigned.length === 0 ? (
           <div className="empty">Hakuna ombi ulilopewa kwa sasa.</div>
         ) : (
@@ -82,8 +84,8 @@ export default function Requests() {
                   <small>{item.progress?.students_entered ?? 0} / {item.progress?.students_total ?? '—'} wamejazwa</small>
                 </div>
                 <div className="request-actions">
-                  <button className="secondary small" onClick={()=>setSelected(item)}>Ingiza Alama</button>
-                  <button className="secondary small" onClick={()=>complete(item)}>Maliza</button>
+                  <button className="secondary small" onClick={() => { setSelected(item); setStudentId(''); setMarks(''); setError(''); setNotice('') }}>Fungua</button>
+                  <button className="secondary small" onClick={() => complete(item)}>Maliza</button>
                 </div>
               </article>
             ))}
@@ -91,31 +93,32 @@ export default function Requests() {
         )}
       </div>
 
-      {/* Fomu Inayojitokeza pale Ombi Linapochaguliwa */}
       {selected && (
         <div className="panel" style={{borderColor: 'var(--primary)'}}>
           <div className="panel-heading">
             <div>
               <h2>Kuingiza Alama: {selected.subject_name}</h2>
-              <p className="muted" style={{textAlign: 'left', marginTop: '4px'}}>
-                {selected.request?.title}
-              </p>
+              <p className="muted" style={{textAlign: 'left', marginTop: '4px'}}>{selected.request?.title}</p>
             </div>
-            <button className="icon-button" onClick={()=>setSelected(null)}>✕</button>
+            <button className="icon-button" onClick={() => setSelected(null)}>✕</button>
           </div>
-          
           <form className="entry-grid" onSubmit={save}>
-            <label>Namba ya Mwanafunzi
-              <input value={studentNumber} onChange={e=>setStudentNumber(e.target.value)} required placeholder="Mf. S.1234"/>
-            </label>
-            <label>Jina la Mwanafunzi
-              <input value={studentName} onChange={e=>setStudentName(e.target.value)} required placeholder="Jina kamili"/>
+            <label>Mwanafunzi (kutoka kwenye orodha rasmi)
+              <select value={studentId} onChange={e => setStudentId(e.target.value)} required>
+                <option value="">Chagua mwanafunzi</option>
+                {students.map(student => (
+                  <option key={student.student_id} value={student.student_id}>
+                    {student.student_number} · {student.student_name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>Alama (0–100)
-              <input type="number" min="0" max="100" step="0.01" value={marks} onChange={e=>setMarks(e.target.value)} required placeholder="0-100"/>
+              <input type="number" min="0" max="100" step="0.01" value={marks} onChange={e => setMarks(e.target.value)} required placeholder="0-100" />
             </label>
-            <button disabled={saving}>{saving ? 'Inahifadhi…' : 'Hifadhi Alama'}</button>
+            <button disabled={saving || students.length === 0}>{saving ? 'Inahifadhi…' : 'Hifadhi Alama'}</button>
           </form>
+          {students.length === 0 && <p className="hint">Orodha ya wanafunzi haijapatikana kwenye ombi hili. Wasiliana na Katibu ili ahakikishe roster imeunganishwa.</p>}
           <p className="hint">Alama hizi zinaingia kwenye mfumo kama rasimu (staging). Zitathibitishwa na Mkuu wa Shule kabla ya kuchapishwa.</p>
         </div>
       )}
