@@ -1,51 +1,38 @@
 # MWISECO Teachers — Native Android
 
-This is a native Kotlin + Jetpack Compose Android application, not a WebView or PWA wrapper.
+Native Kotlin + Jetpack Compose client for the MWISECO Teachers portal. The UI follows the web portal's Swahili navigation, black/green visual system and bundled official logo.
 
-## Debug APK for testing
+## Features
+- Teacher PIN login through the `teacher-api` Edge Function.
+- Dashboard totals, active/completed requests and next action.
+- Assigned result requests, roster-based student selection, draft mark entry and subject completion.
+- Teacher notifications with read acknowledgement for staff notifications.
+- Teacher profile editing, bio and profile photo upload to the existing Storage bucket.
+- Teacher-to-Secretary messaging through the existing staff message actions.
+- Version display and update check against the public `mwiseco-releases/releases.json` manifest.
+- Network errors are shown without automatically clearing a valid session; an expired server session returns the user to login.
 
-Push to the `android-native` branch or run **Build native Android APK** in GitHub Actions. Download the `mwiseco-teachers-debug-apk` artifact from the successful run.
+## Backend contract
+The app calls the existing `teacher-api` Edge Function. Its source is tracked in `supabase/functions/teacher-api/index.ts`; the deployed function uses custom teacher-session authentication, so `verify_jwt=false` is intentional. Do not expose the service-role key in the APK. Only the Supabase project URL and publishable key are included at build time.
 
-## Signed APK releases through GitHub
+Supported actions used by the app: `login`, `logout`, `dashboard`, `save_mark`, `complete_subject`, `update_profile`, `read_staff_notification`, `staff_messages`, and `send_staff_message`.
 
-The `Publish MWISECO Teachers APK release` workflow builds a signed release APK and attaches it to a GitHub Release.
+Marks are saved as staging entries for the assigned request and roster student. The app does not publish student results.
 
-### One-time signing setup
+## Release build
+The signed release workflow builds the APK with JDK 17, Gradle 8.9 and Android SDK 35. Required Actions secrets:
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_PASSWORD`
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `MWISECO_RELEASES_TOKEN`
 
-A permanent Android upload/signing keystore is required. Keep a secure offline backup. Never commit the keystore or passwords to the repository.
+The release workflow reads the keystore alias from the keystore itself. Never commit signing material, PINs, publishable keys, or service-role credentials.
 
-Add these repository Actions secrets under Settings → Secrets and variables → Actions:
+## Debug build
+Run **Build native Android APK** from GitHub Actions on the `android-native` branch and download the `mwiseco-teachers-debug-apk` artifact.
 
-- `ANDROID_KEYSTORE_BASE64`: Base64-encoded contents of the release keystore file.
-- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
-- `ANDROID_KEY_ALIAS`: key alias.
-- `ANDROID_KEY_PASSWORD`: key password.
-- `SUPABASE_URL`: Supabase HTTPS project URL.
-- `SUPABASE_PUBLISHABLE_KEY`: Supabase publishable/anon key only; never use a service-role key.
-
-If the signing secrets are absent, the release workflow intentionally stops rather than publishing an unsigned release APK.
-
-### Publish a version
-
-Create and push a version tag, for example:
-
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-Alternatively, run **Publish MWISECO Teachers APK release** manually and enter a version name. The workflow uses an incrementing GitHub Actions run number as Android versionCode.
-
-### Distribution limitation while this source repository is private
-
-GitHub Releases attached to this private repository are accessible only to people who have repository access. A public in-app update checker cannot anonymously read private Releases. To distribute APKs publicly while keeping source code private, create a separate public repository used only for signed APK Releases. The Android app's update checker should point to that public releases repository.
-
-## Backend requirement
-
-The existing web portal calls the Supabase Edge Function `teacher-api`. The repository README currently says this function is not implemented/deployed. Login and live teacher features require that Edge Function to be securely implemented and deployed.
-
-## Local build
-
-Install JDK 17, Android SDK (API 35), and Gradle 8.9. See the workflow for the exact Gradle properties and signing environment variables.
-
-Never commit real keys, PINs, signing files, or service-role credentials.
+## Notes
+- Android native push delivery is not enabled in this build; the Edge Function's Web Push subscription actions are for web push clients. The app includes in-app notifications and message refresh.
+- Profile photo upload uses the existing `teacher-avatars` Supabase Storage bucket. Verify the bucket is public for image display, as the Edge Function returns public object URLs.
