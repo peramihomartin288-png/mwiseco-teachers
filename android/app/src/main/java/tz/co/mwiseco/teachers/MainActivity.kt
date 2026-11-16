@@ -60,7 +60,11 @@ private fun MwisecoTeacherApp() {
             if (token == null) {
                 LoginScreen(pin, { pin = it.filter(Char::isDigit).take(12) }, busy, message) {
                     if (BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()) {
-                        message = "Mipangilio ya Supabase haijawekwa. Admin aweke GitHub Actions secrets."
+                        val missing = buildList {
+                            if (BuildConfig.SUPABASE_URL.isBlank()) add("SUPABASE_URL")
+                            if (BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank()) add("SUPABASE_PUBLISHABLE_KEY")
+                        }.joinToString(" na ")
+                        message = "Mipangilio ya Supabase haijaingia kwenye APK: $missing. Tengeneza APK mpya baada ya kuthibitisha GitHub Actions secrets."
                     } else {
                         scope.launch {
                             busy = true
@@ -192,7 +196,7 @@ private fun LoginScreen(pin: String, onPinChange: (String) -> Unit, busy: Boolea
             Text(message, color = Color(0xFFB3261E), fontSize = 13.sp)
         }
         Spacer(Modifier.height(24.dp))
-        Text("Toleo la Android • 1.0.0", color = Color.Gray, fontSize = 12.sp)
+        Text("Toleo la Android • ${BuildConfig.VERSION_NAME}", color = Color.Gray, fontSize = 12.sp)
     }
 }
 

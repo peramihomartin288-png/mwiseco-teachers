@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Version name, for example 1.0.1"
+        description: "Version name, for example 1.0.6"
         required: true
-        default: "1.0.1"
+        default: "1.0.6"
 
 permissions:
   contents: read
@@ -83,6 +83,18 @@ jobs:
             VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
           fi
           VERSION_CODE="$GITHUB_RUN_NUMBER"
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::Missing SUPABASE_URL GitHub Actions secret. Add it under repository Actions secrets."
+            exit 1
+          fi
+          if [[ "$SUPABASE_URL" != https://* ]]; then
+            echo "::error::SUPABASE_URL must be a valid HTTPS Supabase project URL."
+            exit 1
+          fi
+          if [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::Missing SUPABASE_PUBLISHABLE_KEY GitHub Actions secret. Add it under repository Actions secrets."
+            exit 1
+          fi
           cd android
           gradle assembleRelease --no-daemon \
             -PVERSION_NAME="$VERSION_NAME" \
