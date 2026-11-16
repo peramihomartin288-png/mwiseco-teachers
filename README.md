@@ -1,27 +1,45 @@
 # MWISECO Teachers
 
-React 19 + Vite 8 teacher portal for Mwisho wa Shamba Secondary School.
+React 19 + Vite teacher portal and native Kotlin + Jetpack Compose Android client for Mwisho wa Shamba Secondary School.
 
-## Local setup
+## Web setup
 1. Install Node.js 20.19+ or 22.12+.
 2. Copy `.env.example` to `.env.local`.
 3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose a Supabase secret/service-role key in browser variables.
 4. Run `npm install`, then `npm run dev`.
 
-## Current application
-- Teacher PIN login screen.
-- Teacher dashboard and assigned result requests.
-- Incremental mark-entry form with manual student identity input.
-- Session stored in sessionStorage; API calls are delegated to the `teacher-api` Edge Function.
-- Responsive Swahili UI.
+## Teacher features
+- Four-digit teacher PIN login.
+- Teacher dashboard with assigned request totals, progress and next action.
+- Assigned result requests and roster-based student selection.
+- Mark entry saved as staging records; it does not publish final school results.
+- Teacher notifications and read status.
+- Profile details, bio and profile photo upload.
+- Native Android includes teacher-to-Secretary messages, official MWISECO logo, update checker and logout.
+- Responsive Swahili web interface and native Android UI.
 
-## Supabase integration status
-The existing project contains `profiles`, `teacher_credentials`, `teacher_sessions`, `teacher_login_attempts`, `result_requests`, `result_request_subjects`, `teacher_result_progress`, and `teacher_notifications`. The browser client expects a deployed Edge Function named `teacher-api`.
+## Supabase backend
+The linked Supabase project has an active `teacher-api` Edge Function (version 20 at the time of this update). Its source and Deno import configuration are tracked under `supabase/functions/teacher-api/`.
 
-The Edge Function is not yet implemented/deployed. PIN verification, rate limiting, session creation, assignment authorization, mark persistence, and notifications therefore are not live. Do not bypass this by writing directly from the browser.
+The function uses its own teacher PIN verification and hashed teacher-session token. `verify_jwt=false` is intentional because login starts before a Supabase Auth JWT exists; protected actions require the `x-teacher-session` token. The service-role key is only read by the Edge Function and must never be included in web or APK builds. Client builds receive only the project URL and publishable key.
 
-## Marks and student roster
-The database inspection did not identify a canonical student roster table. The UI currently accepts student number and name manually. A proposed private staging table migration is in `supabase/migrations`; it has not been applied. Before production, agree how staged marks should be reconciled into `results_school`, `terminal_results`, or `annual_results`, preserving existing JSON subject values and the established grading calculations.
+The function implements login rate limiting, session creation/renewal/logout, dashboard aggregation, assignment checks, roster-based staged mark entry, subject completion, profile updates and avatar upload, staff notifications, staff messages and Web Push subscription actions.
 
-## Safety
-No existing Secretary files, result records, or production tables were changed by this repository scaffold. No real PINs or privileged keys are committed.
+## Main data tables
+- `profiles`, `teacher_credentials`, `teacher_sessions`, `teacher_login_attempts`
+- `result_requests`, `result_request_subjects`, `result_request_students`
+- `teacher_result_progress`, `teacher_result_entries`, `teacher_notifications`
+- `staff_messages`, `staff_notifications`, `staff_push_subscriptions`
+
+Staff communication tables have RLS enabled and direct `anon`/`authenticated` table reads revoked; the Edge Function accesses them server-side. Schema changes are tracked under `supabase/migrations/`.
+
+## Marks and student privacy
+Teachers select a student from the roster assigned to their request; the client does not accept arbitrary student identities for mark submission. The Edge Function independently checks the teacher's assignment, roster membership and open request before writing a mark. Entries remain staging records and require school-side review before publication. The app must not publish student-level results publicly.
+
+## Android build and release
+The Android app is native Kotlin + Jetpack Compose. It includes the same portal sections and official logo. See `android/README.md` for build and release details. Signed APKs are published to the separate `mwiseco-releases` repository; update metadata is read from its public `releases.json`.
+
+Native Android push delivery is not enabled; in-app notifications and teacher-to-Secretary messages are available. The Edge Function's VAPID Web Push actions are for web push clients.
+
+## Secrets and safety
+Never commit PINs, tokens, keystore files, keystore passwords, service-role credentials or student personal data. Keep privileged credentials in Supabase Edge Function secrets or GitHub Actions secrets as appropriate.
