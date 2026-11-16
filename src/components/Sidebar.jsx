@@ -5,7 +5,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout }) {
   const navItems = [
     { path: '/', label: 'Dashibodi', icon: '📊' },
     { path: '/maombi', label: 'Maombi ya Matokeo', icon: '📝' },
-    { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
+    { path: '/taarifa', label: 'Taarifa na Ujumbe', icon: '🔔' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
   ]
 

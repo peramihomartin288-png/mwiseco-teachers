@@ -28,6 +28,20 @@ export default function Layout({ teacher, token, onLogout }) {
 
   useEffect(() => { refresh() }, [refresh])
 
+  // Keep the teacher portal synchronized with newly assigned tasks and messages.
+  useEffect(() => {
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await teacherApi.dashboard(token)
+        setData(result)
+        if (result?.teacher) setCurrentTeacher(result.teacher)
+      } catch (e) {
+        console.warn('Background teacher refresh failed:', e)
+      }
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [token])
+
   // Sasisha muda kila mtu anapofanya kitu (kubonyeza, kusogeza, n.k.)
   useEffect(() => {
     const updateActivity = () => {

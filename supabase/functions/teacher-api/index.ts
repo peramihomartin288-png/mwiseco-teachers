@@ -1,0 +1,558 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts"
+import webpush from "npm:web-push@3.6.7"
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? ""
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+const SESSION_MS = 8 * 60 * 60 * 1000
+const PIN_ITERATIONS_MIN = 100000
+const PIN_ITERATIONS_MAX = 1000000
+const DEFAULT_ITERATIONS = 310000
+const VAPID_SUBJECT = (Deno.env.get("VAPID_SUBJECT") ?? "").replace(/^mailto:\s*</, "mailto:").replace(/>$/, "")
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? ""
+const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? ""
+const SECRETARY_EMAIL = "mwishowashambasec07@gmail.com"
+const encoder = new TextEncoder()
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-teacher-session",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  })
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+function fromHex(value: string): Uint8Array {
+  if (!/^(?:[a-f0-9]{2})+$/i.test(value)) throw new Error("Invalid encoded value")
+  return new Uint8Array(value.match(/.{2}/g)!.map((x) => parseInt(x, 16)))
+}
+
+async function sha256(value: string): Promise<string> {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))))
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const left = encoder.encode(a)
+  const right = encoder.encode(b)
+  let diff = left.length ^ right.length
+  const length = Math.max(left.length, right.length)
+  for (let i = 0; i < length; i++) diff |= (left[i] ?? 0) ^ (right[i] ?? 0)
+  return diff === 0
+}
+
+async function derivePinHash(pin: string, salt: Uint8Array, iterations: number): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, ["deriveBits"])
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: new Uint8Array(salt).buffer as ArrayBuffer, iterations, hash: "SHA-256" },
+    key,
+    256,
+  )
+  return hex(new Uint8Array(bits))
+}
+
+function serviceHeaders(extra: Record<string, string> = {}) {
+  return { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, ...extra }
+}
+
+async function db(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Server credentials are not configured")
+  const headers = new Headers(serviceHeaders())
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value))
+  return await fetch(SUPABASE_URL + "/rest/v1/" + path, { ...init, headers })
+}
+
+async function rows(path: string): Promise<any[]> {
+  const response = await db(path)
+  if (!response.ok) {
+    console.error("Teacher API database read failed", response.status, (await response.text()).slice(0, 300))
+    throw new Error("Database read failed")
+  }
+  return await response.json()
+}
+
+async function write(path: string, method: string, body?: unknown, prefer = "return=minimal"): Promise<any> {
+  const response = await db(path, {
+    method,
+    headers: { "Content-Type": "application/json", Prefer: prefer },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    console.error("Teacher API database write failed", method, response.status, (await response.text()).slice(0, 300))
+    throw new Error("Database write failed")
+  }
+  if (response.status === 204) return null
+  const text = await response.text()
+  return text ? JSON.parse(text) : null
+}
+
+async function recordFailedLogin(ipHash: string) {
+  await write("teacher_login_attempts", "POST", { ip_hash: ipHash })
+}
+
+async function checkRateLimit(ipHash: string): Promise<boolean> {
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString()
+  const oldCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  await db("teacher_login_attempts?attempted_at=lt." + encodeURIComponent(oldCutoff), { method: "DELETE" })
+  const query = new URLSearchParams({
+    select: "id",
+    ip_hash: "eq." + ipHash,
+    attempted_at: "gte." + cutoff,
+    limit: "8",
+  })
+  const attempts = await rows("teacher_login_attempts?" + query.toString())
+  return attempts.length < 8
+}
+
+async function handleLogin(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const pin = typeof body.pin === "string" ? body.pin : ""
+  if (!/^\d{4}$/.test(pin)) return json({ error: "PIN lazima iwe na tarakimu nne." }, 400)
+
+  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim()
+  const ipHash = await sha256(ip)
+  if (!await checkRateLimit(ipHash)) {
+    return json({ error: "Majaribio mengi ya PIN. Subiri dakika 15 kisha ujaribu tena." }, 429)
+  }
+
+  const credentials = await rows(
+    "teacher_credentials?select=profile_id,pin_salt,pin_hash,iterations&is_active=eq.true",
+  )
+  const matches: string[] = []
+  for (const credential of credentials) {
+    const iterations = Number(credential.iterations ?? DEFAULT_ITERATIONS)
+    if (iterations < PIN_ITERATIONS_MIN || iterations > PIN_ITERATIONS_MAX) continue
+    try {
+      const calculated = await derivePinHash(pin, fromHex(String(credential.pin_salt)), iterations)
+      if (safeEqual(calculated, String(credential.pin_hash))) matches.push(String(credential.profile_id))
+    } catch {
+      // Malformed credential rows are ignored; no secret data is returned to the caller.
+    }
+  }
+
+  if (matches.length !== 1) {
+    await recordFailedLogin(ipHash)
+    return json({ error: "PIN si sahihi." }, 401)
+  }
+
+  const profileQuery = new URLSearchParams({
+    select: "id,full_name,role,subject,image_url",
+    id: "eq." + matches[0],
+    limit: "1",
+  })
+  const profile = (await rows("profiles?" + profileQuery.toString()))[0]
+  if (!profile) {
+    await recordFailedLogin(ipHash)
+    return json({ error: "PIN si sahihi." }, 401)
+  }
+
+  await db("teacher_login_attempts?ip_hash=eq." + ipHash, { method: "DELETE" })
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)))
+  const tokenHash = await sha256(token)
+  const expiresAt = new Date(Date.now() + SESSION_MS).toISOString()
+  await write("teacher_sessions", "POST", {
+    token_hash: tokenHash,
+    profile_id: profile.id,
+    expires_at: expiresAt,
+  })
+  return json({ token, teacher: profile, expiresAt })
+}
+
+async function getSession(token: string, renew = true): Promise<{ profileId: string; expiresAt: string } | null> {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null
+  const tokenHash = await sha256(token)
+  const now = new Date()
+  const query = new URLSearchParams({
+    select: "profile_id,expires_at",
+    token_hash: "eq." + tokenHash,
+    expires_at: "gt." + now.toISOString(),
+    limit: "1",
+  })
+  const session = (await rows("teacher_sessions?" + query.toString()))[0]
+  if (!session) return null
+
+  const expiresAt = new Date(Date.now() + SESSION_MS).toISOString()
+  if (renew) {
+    await write(
+      "teacher_sessions?token_hash=eq." + tokenHash + "&expires_at=gt." + encodeURIComponent(now.toISOString()),
+      "PATCH",
+      { last_seen_at: now.toISOString(), expires_at: expiresAt },
+    )
+  }
+  return { profileId: String(session.profile_id), expiresAt }
+}
+
+function inFilter(values: string[]): string {
+  return "in.(" + values.map((value) => encodeURIComponent(value)).join(",") + ")"
+}
+
+
+async function sendPush(ownerType: "teacher" | "secretary", payload: Record<string, unknown>, profileId?: string) {
+  if (!VAPID_SUBJECT || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return
+  const filters = ownerType === "teacher"
+    ? "owner_type=eq.teacher&owner_profile_id=eq." + encodeURIComponent(profileId ?? "")
+    : "owner_type=eq.secretary&owner_email=eq." + encodeURIComponent(SECRETARY_EMAIL)
+  const subscriptions = await rows("staff_push_subscriptions?select=id,endpoint,p256dh,auth&" + filters)
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+  await Promise.allSettled(subscriptions.map(async (item) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: item.endpoint, keys: { p256dh: item.p256dh, auth: item.auth } },
+        JSON.stringify(payload),
+      )
+    } catch (error) {
+      const status = Number((error as { statusCode?: number })?.statusCode ?? 0)
+      if (status === 404 || status === 410) {
+        await db("staff_push_subscriptions?id=eq." + encodeURIComponent(item.id), { method: "DELETE" })
+      } else {
+        console.error("Staff push delivery failed", status)
+      }
+    }
+  }))
+}
+
+async function notifySecretary(title: string, message: string, eventType: string, payload: Record<string, unknown>) {
+  await write("staff_notifications", "POST", {
+    recipient_type: "secretary", recipient_email: SECRETARY_EMAIL,
+    title, message, event_type: eventType, payload,
+  })
+  await sendPush("secretary", { title, body: message, url: "/dashboard/staff-communication", tag: eventType })
+}
+
+async function handleStaffMessages(profileId: string): Promise<Response> {
+  const messages = await rows(
+    "staff_messages?select=id,conversation_id,sender_type,sender_profile_id,sender_email,recipient_type,recipient_profile_id,recipient_email,body,created_at,read_at&conversation_id=eq." +
+    encodeURIComponent(profileId) + "&order=created_at.asc&limit=100",
+  )
+  return json({ messages })
+}
+
+async function handleSendStaffMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const message = String(body.message ?? "").trim()
+  if (!message || message.length > 4000) return json({ error: "Ujumbe lazima uwe na herufi 1 hadi 4000." }, 400)
+  const profile = (await rows("profiles?select=full_name&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0]
+  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404)
+  const inserted = await write("staff_messages", "POST", {
+    conversation_id: profileId,
+    sender_type: "teacher", sender_profile_id: profileId,
+    recipient_type: "secretary", recipient_email: SECRETARY_EMAIL,
+    body: message,
+  }, "return=representation")
+  await notifySecretary(
+    "Ujumbe mpya kutoka kwa mwalimu",
+    String(profile.full_name || "Mwalimu") + ": " + message.slice(0, 180),
+    "staff_message",
+    { conversationId: profileId, teacherProfileId: profileId },
+  )
+  return json({ ok: true, message: Array.isArray(inserted) ? inserted[0] : inserted })
+}
+
+async function handleReadStaffMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const id = String(body.messageId ?? "")
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Ujumbe haujatambuliwa." }, 400)
+  await write(
+    "staff_messages?id=eq." + encodeURIComponent(id) + "&recipient_type=eq.teacher&recipient_profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { read_at: new Date().toISOString() },
+  )
+  return json({ ok: true })
+}
+
+async function handleStaffNotificationRead(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const id = String(body.notificationId ?? "")
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Taarifa haijatambuliwa." }, 400)
+  await write(
+    "staff_notifications?id=eq." + encodeURIComponent(id) + "&recipient_type=eq.teacher&recipient_profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { read_at: new Date().toISOString() },
+  )
+  return json({ ok: true })
+}
+
+async function handlePushSubscription(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const subscription = body.subscription && typeof body.subscription === "object"
+    ? body.subscription as Record<string, any> : {}
+  const endpoint = String(subscription.endpoint ?? "")
+  const p256dh = String(subscription.keys?.p256dh ?? "")
+  const auth = String(subscription.keys?.auth ?? "")
+  if (!endpoint.startsWith("https://") || endpoint.length > 2048 || !p256dh || !auth) {
+    return json({ error: "Push subscription si sahihi." }, 400)
+  }
+  await write("staff_push_subscriptions?on_conflict=endpoint", "POST", {
+    owner_type: "teacher", owner_profile_id: profileId,
+    endpoint, p256dh, auth,
+    user_agent: String(body.userAgent ?? "").slice(0, 300),
+    updated_at: new Date().toISOString(),
+  }, "resolution=merge-duplicates,return=minimal")
+  return json({ ok: true })
+}
+
+async function handlePushUnsubscribe(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const endpoint = String(body.endpoint ?? "")
+  if (!endpoint.startsWith("https://") || endpoint.length > 2048) return json({ error: "Endpoint si sahihi." }, 400)
+  await db(
+    "staff_push_subscriptions?owner_type=eq.teacher&owner_profile_id=eq." + encodeURIComponent(profileId) + "&endpoint=eq." + encodeURIComponent(endpoint),
+    { method: "DELETE" },
+  )
+  return json({ ok: true })
+}
+
+async function handleDashboard(profileId: string): Promise<Response> {
+  const profileQuery = new URLSearchParams({
+    select: "id,full_name,role,subject,image_url",
+    id: "eq." + profileId,
+    limit: "1",
+  })
+  const profile = (await rows("profiles?" + profileQuery.toString()))[0]
+  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404)
+
+  const assigned = await rows(
+    "result_request_subjects?select=id,request_id,subject_id,subject_name,assigned_profile_id,created_at&assigned_profile_id=eq." +
+      profileId + "&order=created_at.desc",
+  )
+  const requestIds = [...new Set(assigned.map((item) => String(item.request_id)).filter(Boolean))]
+  const subjectIds = assigned.map((item) => String(item.id))
+  const requestRows = requestIds.length
+    ? await rows("result_requests?select=id,title,exam_type,form,year,instructions,due_at,status,created_at&id=" + inFilter(requestIds))
+    : []
+  const progressRows = subjectIds.length
+    ? await rows("teacher_result_progress?select=id,request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." +
+      profileId + "&request_subject_id=" + inFilter(subjectIds))
+    : []
+  const rosterRows = subjectIds.length
+    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&request_subject_id=" + inFilter(subjectIds) + "&order=student_number.asc")
+    : []
+  const markRows = subjectIds.length
+    ? await rows("teacher_result_entries?select=id,request_subject_id,student_id,student_number,student_name,marks&profile_id=eq." + profileId + "&request_subject_id=" + inFilter(subjectIds))
+    : []
+  const [legacyNotifications, staffNotifications] = await Promise.all([
+    rows("teacher_notifications?select=id,title,message,read_at,created_at&profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
+    rows("staff_notifications?select=id,title,message,read_at,created_at,event_type,payload&recipient_type=eq.teacher&recipient_profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
+  ])
+  const notifications = [...legacyNotifications, ...staffNotifications]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, 50)
+  const requests = assigned
+    .map((item) => ({
+      ...item,
+      request: requestRows.find((request) => request.id === item.request_id) ?? null,
+      progress: progressRows.find((progress) => progress.request_subject_id === item.id) ?? null,
+      students: rosterRows.filter((student) => student.request_subject_id === item.id).map((student) => ({
+        ...student,
+        mark: markRows.find((mark) => mark.student_id === student.student_id || mark.student_number === student.student_number)?.marks ?? null,
+      })),
+    }))
+    .filter((item) => item.request?.status !== "closed")
+  return json({ teacher: profile, requests, notifications, progress: progressRows })
+}
+
+async function assignedSubject(requestSubjectId: string, profileId: string): Promise<any | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(requestSubjectId)) return null
+  const query = new URLSearchParams({
+    select: "id,request_id,subject_name,assigned_profile_id",
+    id: "eq." + requestSubjectId,
+    assigned_profile_id: "eq." + profileId,
+    limit: "1",
+  })
+  return (await rows("result_request_subjects?" + query.toString()))[0] ?? null
+}
+
+async function updateProgress(requestSubjectId: string, profileId: string, completed = false) {
+  const query = new URLSearchParams({
+    select: "id,students_total,students_entered,status",
+    request_subject_id: "eq." + requestSubjectId,
+    profile_id: "eq." + profileId,
+    limit: "1",
+  })
+  const existing = (await rows("teacher_result_progress?" + query.toString()))[0]
+  const countQuery = new URLSearchParams({
+    select: "id",
+    request_subject_id: "eq." + requestSubjectId,
+    profile_id: "eq." + profileId,
+  })
+  const countResponse = await db("teacher_result_entries?" + countQuery.toString(), { headers: { Prefer: "count=exact" } })
+  if (!countResponse.ok) throw new Error("Could not count saved marks")
+  const range = countResponse.headers.get("content-range") ?? ""
+  const entered = Number(range.split("/")[1] ?? "0")
+  const patch = {
+    students_entered: Number.isFinite(entered) ? entered : 0,
+    status: completed ? "completed" : "in_progress",
+    completed_at: completed ? new Date().toISOString() : null,
+    updated_at: new Date().toISOString(),
+  }
+  if (existing) {
+    await write("teacher_result_progress?id=eq." + existing.id, "PATCH", patch)
+  } else {
+    await write("teacher_result_progress", "POST", {
+      request_subject_id: requestSubjectId,
+      profile_id: profileId,
+      students_total: 0,
+      ...patch,
+    })
+  }
+}
+
+async function handleSaveMark(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const entry = body.entry && typeof body.entry === "object" ? body.entry as Record<string, unknown> : {}
+  const requestSubjectId = String(entry.requestSubjectId ?? "")
+  const studentId = String(entry.studentId ?? "")
+  const marks = Number(entry.marks)
+  if (!/^[0-9a-f-]{36}$/i.test(studentId) || !Number.isFinite(marks) || marks < 0 || marks > 100) {
+    return json({ error: "Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100." }, 400)
+  }
+  const assigned = await assignedSubject(requestSubjectId, profileId)
+  if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403)
+  const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")
+  if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
+  const studentNumber = String(roster[0].student_number)
+  const studentName = String(roster[0].student_name)
+  const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
+  if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
+
+  const upsertQuery = new URLSearchParams({ on_conflict: "request_subject_id,student_number" })
+  await write(
+    "teacher_result_entries?" + upsertQuery.toString(),
+    "POST",
+    {
+      request_subject_id: requestSubjectId,
+      profile_id: profileId,
+      student_id: studentId || null,
+      student_number: studentNumber,
+      student_name: studentName,
+      marks,
+      updated_at: new Date().toISOString(),
+    },
+    "resolution=merge-duplicates,return=minimal",
+  )
+  await updateProgress(requestSubjectId, profileId)
+  return json({ ok: true })
+}
+
+async function handleComplete(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const requestSubjectId = String(body.requestSubjectId ?? "")
+  const assigned = await assignedSubject(requestSubjectId, profileId)
+  if (!assigned) return json({ error: "Huna ruhusa ya kukamilisha somo hili." }, 403)
+  const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
+  if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
+  const roster = await rows("result_request_students?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId))
+  const marks = await rows("teacher_result_entries?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&profile_id=eq." + encodeURIComponent(profileId))
+  if (!roster.length || marks.length < roster.length) {
+    return json({ error: "Huwezi kumaliza kabla ya kuhifadhi alama za wanafunzi wote." }, 409)
+  }
+  await updateProgress(requestSubjectId, profileId, true)
+  await notifySecretary(
+    "Mwalimu amekamilisha somo",
+    "Somo " + assigned.subject_name + " limekamilishwa na mwalimu.",
+    "subject_completed",
+    { requestId: assigned.request_id, requestSubjectId, teacherProfileId: profileId },
+  )
+  return json({ ok: true })
+}
+
+
+async function uploadProfileImage(dataUrl: string, profileId: string): Promise<string> {
+  if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Supabase Storage haijasanidiwa.");
+  if (typeof dataUrl !== "string" || dataUrl.length > 7_000_000) throw new Error("Picha ni kubwa mno.");
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new Error("Chagua picha ya JPEG, PNG au WebP.");
+  const mime = match[1];
+  const raw = atob(match[2]);
+  if (raw.length > 5 * 1024 * 1024) throw new Error("Picha isizidi MB 5.");
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const objectPath = encodeURIComponent(profileId) + "/" + crypto.randomUUID() + "." + ext;
+  const uploadUrl = SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/teacher-avatars/" + objectPath;
+  const response = await fetch(uploadUrl, {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + SERVICE_KEY,
+      "apikey": SERVICE_KEY,
+      "Content-Type": mime,
+      "x-upsert": "true",
+      "Cache-Control": "3600",
+    },
+    body: bytes,
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 300);
+    console.error("Supabase Storage upload failed", response.status, detail);
+    throw new Error("Kushindwa kuhifadhi picha kwenye Supabase Storage (" + response.status + "): " + detail);
+  }
+  return SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/teacher-avatars/" + objectPath;
+}
+
+async function handleUpdateProfile(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const patch: Record<string, unknown> = {};
+  if (body.fullName !== undefined) {
+    const fullName = String(body.fullName).trim();
+    if (!fullName || fullName.length > 180) return json({ error: "Jina lazima liwe na herufi 1–180." }, 400);
+    patch.full_name = fullName;
+  }
+  if (body.bio !== undefined) {
+    const bio = String(body.bio).trim();
+    if (bio.length > 1000) return json({ error: "Maelezo yasizidi herufi 1000." }, 400);
+    patch.bio = bio;
+  }
+  if (body.imageBase64 !== undefined) {
+    try {
+      patch.image_url = await uploadProfileImage(String(body.imageBase64), profileId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Image upload failed";
+      return json({ error: message }, 400);
+    }
+  }
+  if (Object.keys(patch).length === 0) return json({ error: "Hakuna taarifa za kubadilisha." }, 400);
+  const updated = await write(
+    "profiles?id=eq." + encodeURIComponent(profileId) + "&select=id,full_name,role,subject,bio,image_url",
+    "PATCH",
+    patch,
+    "return=representation",
+  );
+  const profile = Array.isArray(updated) ? updated[0] : null;
+  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404);
+  return json({ ok: true, teacher: profile });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders })
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405)
+  if (!SUPABASE_URL || !SERVICE_KEY) return json({ error: "Server credentials are not configured" }, 500)
+
+  try {
+    let body: Record<string, unknown>
+    try { body = await req.json() } catch { return json({ error: "Invalid request body" }, 400) }
+    const action = String(body.action ?? "")
+    if (action === "login") return await handleLogin(body, req)
+
+    const token = req.headers.get("x-teacher-session") ?? ""
+    const tokenHash = /^[a-f0-9]{64}$/i.test(token) ? await sha256(token) : ""
+    if (action === "logout") {
+      if (tokenHash) await db("teacher_sessions?token_hash=eq." + tokenHash, { method: "DELETE" })
+      return json({ ok: true })
+    }
+
+    const session = await getSession(token, true)
+    if (!session) return json({ error: "Session imeisha. Ingia tena." }, 401)
+
+    if (action === "dashboard") return await handleDashboard(session.profileId)
+    if (action === "staff_messages") return await handleStaffMessages(session.profileId)
+    if (action === "send_staff_message") return await handleSendStaffMessage(body, session.profileId)
+    if (action === "read_staff_message") return await handleReadStaffMessage(body, session.profileId)
+    if (action === "read_staff_notification") return await handleStaffNotificationRead(body, session.profileId)
+    if (action === "push_subscribe") return await handlePushSubscription(body, session.profileId)
+    if (action === "push_unsubscribe") return await handlePushUnsubscribe(body, session.profileId)
+    if (action === "update_profile") return await handleUpdateProfile(body, session.profileId)
+    if (action === "save_mark") return await handleSaveMark(body, session.profileId)
+    if (action === "complete_subject") return await handleComplete(body, session.profileId)
+    return json({ error: "Unsupported action" }, 400)
+  } catch (error) {
+    console.error("Teacher API error:", error instanceof Error ? error.message : "unknown")
+    return json({ error: "Huduma haipatikani kwa sasa. Jaribu tena." }, 500)
+  }
+})
