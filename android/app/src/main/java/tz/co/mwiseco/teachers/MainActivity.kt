@@ -355,7 +355,7 @@ private fun MwisecoTeacherApp() {
                                             Text(item.optString("title", "Taarifa"), color = TextMain, fontWeight = FontWeight.SemiBold)
                                             Text(item.optString("message"), color = TextMuted, fontSize = 13.sp)
                                             Text(item.optString("created_at"), color = TextMuted, fontSize = 10.sp)
-                                            if (item.opt("read_at") == null || item.isNull("read_at")) {
+                                            if ((item.opt("read_at") == null || item.isNull("read_at")) && item.optString("event_type").isNotBlank()) {
                                                 TextButton(onClick = {
                                                     val activeToken = token ?: return@TextButton
                                                     scope.launch {
