@@ -17,6 +17,7 @@ export default function Layout({ teacher, token, onLogout }) {
       const result = await teacherApi.dashboard(token)
       setData(result)
       if (result?.teacher) setCurrentTeacher(result.teacher)
+      return result
     }
     catch (e) { console.error(e) }
     finally { setLoading(false) }

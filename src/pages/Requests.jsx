@@ -34,8 +34,8 @@ export default function Requests() {
       setNotice('Alama zimehifadhiwa kikamilifu kama rasimu.')
       setStudentId('')
       setMarks('')
-      await refresh()
-      setSelected((data?.requests || []).find(item => item.id === selected.id) || selected)
+      const refreshed = await refresh()
+      setSelected(refreshed?.requests?.find(item => item.id === selected.id) || null)
     } catch (e) {
       setError(e.message)
     } finally {
