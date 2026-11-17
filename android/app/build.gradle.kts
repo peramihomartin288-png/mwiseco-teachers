@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -61,7 +63,7 @@ val generateOriginalMwisecoLogo by tasks.registering {
         val logoBlock = source.substringAfter("private val MWISECO_LOGO_PARTS = listOf(").substringBefore("\n)")
         val parts = Regex("\\\"([A-Za-z0-9+/=]+)\\\"").findAll(logoBlock).map { it.groupValues[1] }.toList()
         check(parts.isNotEmpty()) { "Original MWISECO logo data not found in BrandLogo.kt" }
-        val png = java.util.Base64.getDecoder().decode(parts.joinToString(""))
+        val png = Base64.getDecoder().decode(parts.joinToString(""))
         val output = originalLogoResDir.get().file("drawable-nodpi/ic_mwiseco_original.png").asFile
         output.parentFile.mkdirs()
         output.writeBytes(png)
