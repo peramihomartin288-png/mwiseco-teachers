@@ -48,6 +48,28 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+import java.util.Base64
+
+// Generate the launcher PNG from the exact original logo already embedded in BrandLogo.kt.
+val originalLogoResDir = layout.buildDirectory.dir("generated/res/originalMwisecoLogo")
+val generateOriginalMwisecoLogo by tasks.registering {
+    val logoSource = layout.projectDirectory.file("src/main/java/tz/co/mwiseco/teachers/BrandLogo.kt")
+    inputs.file(logoSource)
+    outputs.file(originalLogoResDir.map { it.file("drawable-nodpi/ic_mwiseco_original.png") })
+    doLast {
+        val source = logoSource.asFile.readText()
+        val parts = Regex("\\\"([A-Za-z0-9+/=]+)\\\"").findAll(source).map { it.groupValues[1] }.toList()
+        check(parts.isNotEmpty()) { "Original MWISECO logo data not found in BrandLogo.kt" }
+        val png = Base64.getDecoder().decode(parts.joinToString(""))
+        val output = originalLogoResDir.get().file("drawable-nodpi/ic_mwiseco_original.png").asFile
+        output.parentFile.mkdirs()
+        output.writeBytes(png)
+    }
+}
+android.sourceSets.getByName("main").res.srcDir(originalLogoResDir)
+tasks.named("preBuild").configure { dependsOn(generateOriginalMwisecoLogo) }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
