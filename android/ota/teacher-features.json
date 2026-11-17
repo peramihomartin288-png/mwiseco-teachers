@@ -1,15 +1,25 @@
 {
   "schema_version": 1,
   "app": "mwiseco-teachers",
-  "manifest_version": 1,
+  "manifest_version": 2,
   "features": [
     {
       "id": "ota-information",
+      "type": "announcement",
+      "version": 2,
+      "enabled": true,
+      "title": "Masasisho ya MWISECO",
+      "summary": "Vipengele vinavyotolewa na seva vinaweza kusasishwa bila kusakinisha APK mpya.",
+      "body": "Sehemu hii sasa inapokea moduli za aina zinazoungwa mkono na app, inazihifadhi ndani ya simu na kuzirudisha hata mtandao unapokatika. Mabadiliko ya native Android bado yanahitaji toleo jipya la app."
+    },
+    {
+      "id": "teacher-help",
+      "type": "help_article",
       "version": 1,
       "enabled": true,
-      "title": "Mfumo wa In-App Updates umeanza",
-      "summary": "Moduli za taarifa zinaweza kusasishwa bila APK mpya.",
-      "body": "Fungua sehemu ya Vipya na uangalie updates. Toleo hili linaonyesha moduli za maudhui zinazotolewa na seva. Mabadiliko ya Kotlin, ruhusa za Android na native libraries bado yanahitaji APK mpya."
+      "title": "Msaada wa kutumia mfumo",
+      "summary": "Mwongozo mfupi wa matumizi ya MWISECO Teachers.",
+      "body": "Tumia menyu ya Dashibodi kuona kazi zako. Fungua Maombi kwa kazi ulizopangiwa, Taarifa kwa matangazo, Wasifu kusasisha taarifa zako na Ujumbe kuwasiliana na Sekretarieti."
     }
   ]
 }
