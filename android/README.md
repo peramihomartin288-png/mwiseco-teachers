@@ -9,7 +9,7 @@ Native Kotlin + Jetpack Compose client for the MWISECO Teachers portal. The UI f
 - Teacher notifications with read acknowledgement for staff notifications.
 - Teacher profile editing, bio and profile photo upload to the existing Storage bucket.
 - Teacher-to-Secretary messaging through the existing staff message actions.
-- Version display and update check against the public `mwiseco-releases/releases.json` manifest.
+- Server-driven OTA feature manifest and in-app feature modules; new supported content/modules are fetched inside the installed app without APK installation.
 - Network errors are shown without automatically clearing a valid session; an expired server session returns the user to login.
 
 ## Backend contract
@@ -18,6 +18,11 @@ The app calls the existing `teacher-api` Edge Function. Its source is tracked in
 Supported actions used by the app: `login`, `logout`, `dashboard`, `save_mark`, `complete_subject`, `update_profile`, `read_staff_notification`, `staff_messages`, and `send_staff_message`.
 
 Marks are saved as staging entries for the assigned request and roster student. The app does not publish student results.
+
+## In-app OTA update model
+The app now fetches the versioned JSON manifest at `android/ota/teacher-features.json` from the repository and renders supported remote feature modules in the `Vipya` screen. The `Angalia updates` control refreshes this manifest; `Pakua vipengele vipya` fetches the latest enabled modules. Updates to the manifest and supported module data do not require a new APK. The renderer accepts bounded text fields and does not execute downloaded code, scripts, DEX files, or arbitrary HTML.
+
+**Important platform boundary:** changes to Kotlin/Jetpack Compose screens, Android permissions, native libraries, application ID, or other compiled Android code still require a signed APK update. This implementation is a safe server-driven content/module foundation, not arbitrary native-code hot swapping. PIN/session storage and existing app data are not cleared by an OTA manifest refresh.
 
 ## Release build
 The signed release workflow builds the APK with JDK 17, Gradle 8.9 and Android SDK 35. Required Actions secrets:
