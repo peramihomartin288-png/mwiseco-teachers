@@ -22,7 +22,7 @@ Marks are saved as staging entries for the assigned request and roster student. 
 ## In-app OTA update model
 The app now fetches the versioned JSON manifest at `android/ota/teacher-features.json` from the repository and renders supported remote feature modules in the `Vipya` screen. The `Angalia updates` control refreshes this manifest; `Pakua vipengele vipya` fetches the latest enabled modules. Updates to the manifest and supported module data do not require a new APK. The renderer accepts bounded text fields and does not execute downloaded code, scripts, DEX files, or arbitrary HTML.
 
-**Important platform boundary:** changes to Kotlin/Jetpack Compose screens, Android permissions, native libraries, application ID, or other compiled Android code still require a signed APK update. This implementation is a safe server-driven content/module foundation, not arbitrary native-code hot swapping. PIN/session storage and existing app data are not cleared by an OTA manifest refresh.
+**Important platform boundary:** this is a functional server-driven UI/content module system, not arbitrary native-code hot swapping. New module types, new Kotlin/Compose screens, Android permissions, native libraries, application ID, and compiled logic still require a signed app update. Google Play on-demand code feature delivery is a separate App Bundle + Play distribution architecture and is not enabled by the current direct APK release flow. PIN/session storage and existing app data are not cleared by an OTA manifest refresh.
 
 ## Release build
 The signed release workflow builds the APK with JDK 17, Gradle 8.9 and Android SDK 35. Required Actions secrets:

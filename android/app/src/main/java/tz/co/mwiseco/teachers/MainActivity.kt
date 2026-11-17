@@ -147,6 +147,8 @@ private fun MwisecoTeacherApp() {
         }
     }
 
+    LaunchedEffect(Unit) { remoteFeatures = loadCachedTeacherFeatures(context) }
+
     LaunchedEffect(page, token) {
         val activeToken = token
         if (page == "Ujumbe" && activeToken != null) loadMessages(activeToken)
@@ -229,12 +231,15 @@ private fun MwisecoTeacherApp() {
                         if (notice.isNotBlank()) NoticeCard(notice, false)
                         when (page) {
                             "Vipya" -> {
-                                RemoteTeacherFeatures(remoteFeatures, featuresLoading, featuresError)
+                                RemoteTeacherFeatures(remoteFeatures, featuresLoading, featuresError) { url ->
+                                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    catch (_: Exception) { featuresError = "Imeshindikana kufungua kiungo hiki." }
+                                }
                                 TextButton(enabled = !featuresLoading, onClick = {
                                     scope.launch {
                                         featuresLoading = true
                                         featuresError = ""
-                                        try { remoteFeatures = fetchTeacherFeatures() }
+                                        try { remoteFeatures = fetchTeacherFeatures(context) }
                                         catch (e: Exception) { featuresError = e.message ?: "Imeshindikana kupata updates." }
                                         finally { featuresLoading = false }
                                     }
