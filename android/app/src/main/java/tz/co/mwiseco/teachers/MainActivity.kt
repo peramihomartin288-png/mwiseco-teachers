@@ -622,16 +622,3 @@ private suspend fun teacherApi(payload: JSONObject, session: String? = null): JS
             json
         } finally { connection.disconnect() }
     }
-
-private suspend fun checkTeacherUpdate(): JSONObject = withContext(Dispatchers.IO) {
-    val url = URL("https://raw.githubusercontent.com/peramihomartin288-png/mwiseco-releases/main/releases.json")
-    val connection = (url.openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"; connectTimeout = 10000; readTimeout = 15000
-    }
-    try {
-        val code = connection.responseCode
-        require(code in 200..299) { "Imeshindikana kusoma taarifa za updates ($code)." }
-        val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        root.getJSONObject("apps").getJSONObject("teacher")
-    } finally { connection.disconnect() }
-}
