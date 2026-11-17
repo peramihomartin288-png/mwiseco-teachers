@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "app": "mwiseco-teachers",
+  "manifest_version": 1,
+  "features": [
+    {
+      "id": "ota-information",
+      "version": 1,
+      "enabled": true,
+      "title": "Mfumo wa In-App Updates umeanza",
+      "summary": "Moduli za taarifa zinaweza kusasishwa bila APK mpya.",
+      "body": "Fungua sehemu ya Vipya na uangalie updates. Toleo hili linaonyesha moduli za maudhui zinazotolewa na seva. Mabadiliko ya Kotlin, ruhusa za Android na native libraries bado yanahitaji APK mpya."
+    }
+  ]
+}
