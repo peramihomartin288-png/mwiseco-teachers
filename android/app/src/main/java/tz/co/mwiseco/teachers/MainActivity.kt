@@ -74,6 +74,9 @@ private fun MwisecoTeacherApp() {
     var notice by remember { mutableStateOf("") }
     var updateMessage by remember { mutableStateOf("") }
     var checkingUpdate by remember { mutableStateOf(false) }
+    var remoteFeatures by remember { mutableStateOf(emptyList<RemoteTeacherFeature>()) }
+    var featuresLoading by remember { mutableStateOf(false) }
+    var featuresError by remember { mutableStateOf("") }
     var selectedRequest by remember { mutableStateOf<JSONObject?>(null) }
     var selectedStudentId by remember { mutableStateOf("") }
     var markValue by remember { mutableStateOf("") }
@@ -209,7 +212,7 @@ private fun MwisecoTeacherApp() {
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("Dashibodi", "Maombi", "Taarifa", "Wasifu", "Ujumbe").forEach { item ->
+                        listOf("Dashibodi", "Maombi", "Taarifa", "Wasifu", "Ujumbe", "Vipya").forEach { item ->
                             FilterChip(
                                 selected = page == item,
                                 onClick = { page = item; pageError = ""; notice = "" },
@@ -225,6 +228,18 @@ private fun MwisecoTeacherApp() {
                         if (pageError.isNotBlank()) NoticeCard(pageError, true)
                         if (notice.isNotBlank()) NoticeCard(notice, false)
                         when (page) {
+                            "Vipya" -> {
+                                RemoteTeacherFeatures(remoteFeatures, featuresLoading, featuresError)
+                                TextButton(enabled = !featuresLoading, onClick = {
+                                    scope.launch {
+                                        featuresLoading = true
+                                        featuresError = ""
+                                        try { remoteFeatures = fetchTeacherFeatures() }
+                                        catch (e: Exception) { featuresError = e.message ?: "Imeshindikana kupata updates." }
+                                        finally { featuresLoading = false }
+                                    }
+                                }) { Text(if (featuresLoading) "Inapakua..." else "Pakua vipengele vipya", color = Green) }
+                            }
                             "Dashibodi" -> {
                                 val requests = dashboard.optJSONArray("requests") ?: JSONArray()
                                 val active = (0 until requests.length()).count { requests.optJSONObject(it)?.optJSONObject("progress")?.optString("status") != "completed" }
@@ -446,15 +461,14 @@ private fun MwisecoTeacherApp() {
                                 scope.launch {
                                     checkingUpdate = true; updateMessage = ""
                                     try {
-                                        val info = checkTeacherUpdate()
-                                        val code = info.optInt("version_code", 0)
-                                        if (info.optString("latest_version").isNotBlank() && code > BuildConfig.VERSION_CODE) {
-                                            val apk = info.optString("apk_url")
-                                            require(apk.startsWith("https://")) { "Link ya APK haipo." }
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apk)))
-                                            updateMessage = "Toleo jipya limepatikana. Fuata maelekezo ya usakinishaji."
-                                        } else updateMessage = "Unatumia toleo la sasa (${BuildConfig.VERSION_NAME})."
-                                    } catch (e: Exception) { updateMessage = e.message ?: "Imeshindikana kuangalia updates." }
+                                        remoteFeatures = fetchTeacherFeatures()
+                                        updateMessage = if (remoteFeatures.isEmpty()) "Hakuna kipengele kipya kwa sasa."
+                                            else "${remoteFeatures.size} kipengele/moduli kimepatikana. Fungua sehemu ya Vipya."
+                                        featuresError = ""
+                                    } catch (e: Exception) {
+                                        featuresError = e.message ?: "Imeshindikana kuangalia updates."
+                                        updateMessage = featuresError
+                                    }
                                     finally { checkingUpdate = false }
                                 }
                             }) { Text(if (checkingUpdate) "Inaangalia updates…" else "Angalia updates", color = Green) }
