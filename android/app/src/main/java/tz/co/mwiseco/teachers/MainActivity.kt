@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -497,7 +496,7 @@ private fun LoginScreen(pin: String, onPinChange: (String) -> Unit, busy: Boolea
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
-        Image(painterResource(R.drawable.ic_school_logo), null, Modifier.size(132.dp), contentScale = ContentScale.Fit)
+        Image(MwisecoLogo(), null, Modifier.size(132.dp), contentScale = ContentScale.Fit)
         Spacer(Modifier.height(18.dp))
         Text("MWISECO Teachers", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text("Mwisho wa Shamba Secondary School", color = TextMuted, fontSize = 13.sp)
