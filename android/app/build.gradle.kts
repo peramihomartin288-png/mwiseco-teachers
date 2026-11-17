@@ -59,7 +59,7 @@ val generateOriginalMwisecoLogo by tasks.registering {
     outputs.file(originalLogoResDir.map { it.file("drawable-nodpi/ic_mwiseco_original.png") })
     doLast {
         val source = logoSource.asFile.readText()
-        val parts = Regex("\\\"([A-Za-z0-9+/=]+)\\\"").findAll(source).map { it.groupValues[1] }.toList()
+        val parts = Regex("\"([A-Za-z0-9+/=]+)\"").findAll(source).map { it.groupValues[1] }.toList()
         check(parts.isNotEmpty()) { "Original MWISECO logo data not found in BrandLogo.kt" }
         val png = Base64.getDecoder().decode(parts.joinToString(""))
         val output = originalLogoResDir.get().file("drawable-nodpi/ic_mwiseco_original.png").asFile
