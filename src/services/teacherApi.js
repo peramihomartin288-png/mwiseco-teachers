@@ -19,6 +19,7 @@ export const teacherApi = {
   dashboard: (token) => callTeacherFunction({ action: 'dashboard' }, token),
   saveMark: (token, entry) => callTeacherFunction({ action: 'save_mark', entry }, token),
   completeSubject: (token, requestSubjectId) => callTeacherFunction({ action: 'complete_subject', requestSubjectId }, token),
+  readNotification: (token, notificationId, source) => callTeacherFunction({ action: 'read_notification', notificationId, source }, token),
 
   // Match the exact field names expected by the deployed teacher-api Edge Function.
   updateProfile: (token, updates, imageBase64 = null) =>
