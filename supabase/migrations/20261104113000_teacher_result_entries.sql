@@ -1,5 +1,5 @@
 -- Teacher-entered marks are staged here until the school confirms the canonical
--- destination/result calculation workflow. This migration is intentionally NOT applied.
+-- destination/result calculation workflow. Apply this migration in environments where it is not yet recorded.
 create table if not exists public.teacher_result_entries (
   id uuid primary key default gen_random_uuid(),
   request_subject_id uuid not null references public.result_request_subjects(id) on delete cascade,
