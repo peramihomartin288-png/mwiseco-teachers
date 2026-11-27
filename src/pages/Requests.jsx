@@ -6,8 +6,7 @@ import './Requests.css'
 export default function Requests() {
   const { data, token, loading, refresh } = useOutletContext()
   const [selected, setSelected] = useState(null)
-  const [studentName, setStudentName] = useState('')
-  const [studentNumber, setStudentNumber] = useState('')
+  const [studentId, setStudentId] = useState('')
   const [marks, setMarks] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -19,20 +18,19 @@ export default function Requests() {
     e.preventDefault(); setNotice(''); setError('')
     const score = Number(marks)
     
-    if (!studentName.trim() || !studentNumber.trim() || !Number.isFinite(score) || score < 0 || score > 100) {
-      setError('Jaza jina, namba ya mwanafunzi na alama kati ya 0–100.'); return
+    if (!studentId || !Number.isFinite(score) || score < 0 || score > 100) {
+      setError('Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100.'); return
     }
     
     setSaving(true)
     try {
       await teacherApi.saveMark(token, { 
         requestSubjectId: selected.id, 
-        studentName: studentName.trim(), 
-        studentNumber: studentNumber.trim(), 
+        studentId, 
         marks: score 
       })
       setNotice('Alama zimehifadhiwa kikamilifu.')
-      setStudentName(''); setStudentNumber(''); setMarks('')
+      setStudentId(''); setMarks('')
       await refresh() // Inasasisha data ya dashboard na progress
     } catch (e) { 
       setError(e.message) 
@@ -104,13 +102,16 @@ export default function Requests() {
             <button className="icon-button" onClick={()=>setSelected(null)}>✕</button>
           </div>
           
+          <div className="mb-3 rounded-xl border p-3">
+            <label className="block text-sm font-semibold">Mwanafunzi
+              <select className="mt-2 w-full rounded-lg border p-3" value={studentId} onChange={e=>setStudentId(e.target.value)} required>
+                <option value="">Chagua mwanafunzi</option>
+                {(selected.students || []).map(student=><option key={student.student_id} value={student.student_id}>{student.student_number} — {student.student_name}{student.mark !== null ? ` (Alama: ${student.mark})` : ''}</option>)}
+              </select>
+            </label>
+            <p className="hint">Orodha hii imetolewa na Secretary kwa ombi hili. Huwezi kuingiza alama kwa mwanafunzi asiye kwenye orodha.</p>
+          </div>
           <form className="entry-grid" onSubmit={save}>
-            <label>Namba ya Mwanafunzi
-              <input value={studentNumber} onChange={e=>setStudentNumber(e.target.value)} required placeholder="Mf. S.1234"/>
-            </label>
-            <label>Jina la Mwanafunzi
-              <input value={studentName} onChange={e=>setStudentName(e.target.value)} required placeholder="Jina kamili"/>
-            </label>
             <label>Alama (0–100)
               <input type="number" min="0" max="100" step="0.01" value={marks} onChange={e=>setMarks(e.target.value)} required placeholder="0-100"/>
             </label>
