@@ -5,23 +5,23 @@ React 19 + Vite 8 teacher portal for Mwisho wa Shamba Secondary School.
 ## Local setup
 1. Install Node.js 20.19+ or 22.12+.
 2. Copy `.env.example` to `.env.local`.
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose a Supabase secret/service-role key in browser variables.
+3. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Vite is configured to expose only the `SUPABASE_` prefix.
 4. Run `npm install`, then `npm run dev`.
+5. Never place a Supabase secret/service-role key in browser environment variables.
+
+## GitHub Actions secrets
+The deployment workflow expects these repository secrets:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
+
+The Supabase URL and publishable key are public client configuration and are embedded into the static frontend during build. Never use a Supabase service-role key here.
 
 ## Current application
 - Teacher PIN login screen.
 - Teacher dashboard and assigned result requests.
 - Incremental mark-entry form with manual student identity input.
-- Session stored in sessionStorage; API calls are delegated to the `teacher-api` Edge Function.
+- Teacher subject-selection approval page.
+- API calls are delegated to the `teacher-api` Edge Function.
 - Responsive Swahili UI.
-
-## Supabase integration status
-The existing project contains `profiles`, `teacher_credentials`, `teacher_sessions`, `teacher_login_attempts`, `result_requests`, `result_request_subjects`, `teacher_result_progress`, and `teacher_notifications`. The browser client expects a deployed Edge Function named `teacher-api`.
-
-The Edge Function is not yet implemented/deployed. PIN verification, rate limiting, session creation, assignment authorization, mark persistence, and notifications therefore are not live. Do not bypass this by writing directly from the browser.
-
-## Marks and student roster
-The database inspection did not identify a canonical student roster table. The UI currently accepts student number and name manually. A proposed private staging table migration is in `supabase/migrations`; it has not been applied. Before production, agree how staged marks should be reconciled into `results_school`, `terminal_results`, or `annual_results`, preserving existing JSON subject values and the established grading calculations.
-
-## Safety
-No existing Secretary files, result records, or production tables were changed by this repository scaffold. No real PINs or privileged keys are committed.
