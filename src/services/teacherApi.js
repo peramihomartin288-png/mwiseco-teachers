@@ -17,6 +17,8 @@ export const teacherApi = {
   login: (pin) => callTeacherFunction({ action: 'login', pin }),
   logout: (token) => callTeacherFunction({ action: 'logout' }, token),
   dashboard: (token) => callTeacherFunction({ action: 'dashboard' }, token),
+  listSubjectApprovals: (token) => callTeacherFunction({ action: 'list_subject_approvals' }, token),
+  reviewStudentSubject: (token, enrollmentId, status, note = '') => callTeacherFunction({ action: 'review_student_subject', enrollmentId, status, note }, token),
   saveMark: (token, entry) => callTeacherFunction({ action: 'save_mark', entry }, token),
   completeSubject: (token, requestSubjectId) => callTeacherFunction({ action: 'complete_subject', requestSubjectId }, token),
   readNotification: (token, notificationId, source) => callTeacherFunction({ action: 'read_notification', notificationId, source }, token),
