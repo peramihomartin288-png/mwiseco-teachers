@@ -366,14 +366,17 @@ async function handleDashboard(profileId: string): Promise<Response> {
 
 
 function normalizeApprovalValue(value: unknown): string {
-  return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ")
+  return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")
 }
 
 async function approvalReviewer(profileId: string): Promise<any | null> {
   const profile = (await rows("profiles?select=id,full_name,role,subject,forms&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0]
-  if (!profile || !/mwalimu|teacher/i.test(String(profile.role ?? ""))) return null
+  if (!profile) return null
+  const credential = (await rows("teacher_credentials?select=profile_id&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true&limit=1"))[0]
+  if (!credential) return null
   const subjects = String(profile.subject ?? "").split(/[,;|]/).map(normalizeApprovalValue).filter(Boolean)
   const forms = Array.isArray(profile.forms) ? profile.forms.map(normalizeApprovalValue) : []
+  if (!subjects.length || !forms.length) return null
   return { ...profile, _subjectKeys: subjects, _formKeys: forms }
 }
 
