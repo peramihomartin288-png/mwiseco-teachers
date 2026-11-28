@@ -18,7 +18,8 @@ jobs:
           deno-version: v2.x
 
       - name: Type-check Teacher API
-        run: deno check --no-lock supabase/functions/teacher-api/index.ts
+        working-directory: supabase/functions/teacher-api
+        run: deno check --no-lock index.ts
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
