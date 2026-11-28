@@ -1,125 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import './Requests.css'
-
-export default function Requests() {
-  const { data, token, loading, refresh } = useOutletContext()
-  const [selected, setSelected] = useState(null)
-  const [studentId, setStudentId] = useState('')
-  const [marks, setMarks] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  const assigned = data?.requests || []
-
-  async function save(e) {
-    e.preventDefault(); setNotice(''); setError('')
-    const score = Number(marks)
-    
-    if (!studentId || !Number.isFinite(score) || score < 0 || score > 100) {
-      setError('Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100.'); return
-    }
-    
-    setSaving(true)
-    try {
-      await teacherApi.saveMark(token, { 
-        requestSubjectId: selected.id, 
-        studentId, 
-        marks: score 
-      })
-      setNotice('Alama zimehifadhiwa kikamilifu.')
-      setStudentId(''); setMarks('')
-      await refresh() // Inasasisha data ya dashboard na progress
-    } catch (e) { 
-      setError(e.message) 
-    } finally { 
-      setSaving(false) 
-    }
-  }
-
-  async function complete(item) {
-    if (!window.confirm('Unathibitisha kumaliza somo hili?')) return
-    try { 
-      await teacherApi.completeSubject(token, item.id)
-      setNotice('Ujumbe wa kukamilisha umetumwa kwa Mkuu wa Shule.')
-      await refresh() 
-    } catch (e) { 
-      setError(e.message) 
-    }
-  }
-
-  if (loading) return <p className="muted">Inapakia maombi…</p>
-
-  return (
-    <>
-      <div className="welcome">
-        <h1 className="page-title">Maombi ya Matokeo</h1>
-        <p className="muted" style={{textAlign: 'left'}}>Chagua ombi ili kuingiza alama za wanafunzi.</p>
-      </div>
-
-      {error && <p className="alert error">{error}</p>}
-      {notice && <p className="alert success">{notice}</p>}
-
-      <div className="panel">
-        <div className="panel-heading">
-          <h2>Orodha ya Kazi</h2>
-          <span className="count">{assigned.length}</span>
-        </div>
-        
-        {assigned.length === 0 ? (
-          <div className="empty">Hakuna ombi ulilopewa kwa sasa.</div>
-        ) : (
-          <div className="request-list">
-            {assigned.map(item => (
-              <article className="request" key={item.id}>
-                <div>
-                  <strong>{item.subject_name || 'Somo'}</strong>
-                  <p>{item.request?.title || 'Matokeo'} · Kidato cha {item.request?.form || '—'}</p>
-                  <small>{item.progress?.students_entered ?? 0} / {item.progress?.students_total ?? '—'} wamejazwa</small>
-                </div>
-                <div className="request-actions">
-                  <button className="secondary small" onClick={()=>setSelected(item)}>Ingiza Alama</button>
-                  <button className="secondary small" onClick={()=>complete(item)}>Maliza</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Fomu Inayojitokeza pale Ombi Linapochaguliwa */}
-      {selected && (
-        <div className="panel" style={{borderColor: 'var(--primary)'}}>
-          <div className="panel-heading">
-            <div>
-              <h2>Kuingiza Alama: {selected.subject_name}</h2>
-              <p className="muted" style={{textAlign: 'left', marginTop: '4px'}}>
-                {selected.request?.title}
-              </p>
-            </div>
-            <button className="icon-button" onClick={()=>setSelected(null)}>✕</button>
-          </div>
-          
-          <div className="mb-3 rounded-xl border p-3">
-            <label className="block text-sm font-semibold">Mwanafunzi
-              <select className="mt-2 w-full rounded-lg border p-3" value={studentId} onChange={e=>setStudentId(e.target.value)} required>
-                <option value="">Chagua mwanafunzi</option>
-                {(selected.students || []).map(student=><option key={student.student_id} value={student.student_id}>{student.student_number} — {student.student_name}{student.mark !== null ? ` (Alama: ${student.mark})` : ''}</option>)}
-              </select>
-            </label>
-            <p className="hint">Orodha hii imetolewa na Secretary kwa ombi hili. Huwezi kuingiza alama kwa mwanafunzi asiye kwenye orodha.</p>
-          </div>
-          <form className="entry-grid" onSubmit={save}>
-            <label>Alama (0–100)
-              <input type="number" min="0" max="100" step="0.01" value={marks} onChange={e=>setMarks(e.target.value)} required placeholder="0-100"/>
-            </label>
-            <button disabled={saving}>{saving ? 'Inahifadhi…' : 'Hifadhi Alama'}</button>
-          </form>
-          <p className="hint">Alama hizi zinaingia kwenye mfumo kama rasimu (staging). Zitathibitishwa na Mkuu wa Shule kabla ya kuchapishwa.</p>
-        </div>
-      )}
-    </>
-  )
+export default function Requests(){
+ const {data,token,loading,refresh}=useOutletContext();const [selected,setSelected]=useState(null);const [draft,setDraft]=useState({});const [saving,setSaving]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('')
+ const assigned=data?.requests||[]
+ useEffect(()=>{if(!selected)return;const key='mwiseco_markbook_'+selected.id;const saved=localStorage.getItem(key);const initial={};(selected.students||[]).forEach(s=>{if(s.mark!==null&&s.mark!==undefined)initial[s.student_id]=String(s.mark)});try{setDraft({...initial,...(saved?JSON.parse(saved):{})})}catch{setDraft(initial)}},[selected?.id])
+ useEffect(()=>{if(selected)localStorage.setItem('mwiseco_markbook_'+selected.id,JSON.stringify(draft))},[selected?.id,draft])
+ const filled=useMemo(()=>Object.values(draft).filter(v=>String(v).trim()!=='').length,[draft])
+ async function saveAll(){setError('');setNotice('');const entries=Object.entries(draft).filter(([,v])=>String(v).trim()!=='').map(([studentId,v])=>({studentId,marks:Number(v)}));if(!entries.length){setError('Weka angalau alama moja kabla ya kuhifadhi.');return}if(entries.some(x=>!Number.isFinite(x.marks)||x.marks<0||x.marks>100)){setError('Alama zote lazima ziwe kati ya 0 na 100.');return}setSaving(true);try{const result=await teacherApi.saveMarksBulk(token,selected.id,entries);localStorage.removeItem('mwiseco_markbook_'+selected.id);setNotice('Alama '+result.saved+' zimehifadhiwa.');await refresh();setSelected(current=>current?{...current,students:current.students.map(s=>({...s,mark:draft[s.student_id]!==undefined?Number(draft[s.student_id]):s.mark}))}:current)}catch(e){setError(e.message||'Imeshindikana kuhifadhi alama.')}finally{setSaving(false)}}
+ async function complete(item){setError('');setNotice('');if(!window.confirm('Unathibitisha kuwasilisha alama za somo hili kwa uhakiki?'))return;try{await teacherApi.completeSubject(token,item.id);setNotice('Alama zimewasilishwa kwa uhakiki.');setSelected(null);await refresh()}catch(e){setError(e.message)}}
+ if(loading)return <p className="muted">Inapakia maombi…</p>
+ return <><div className="welcome"><h1 className="page-title">Smart Markbook</h1><p className="muted" style={{textAlign:'left'}}>Ingiza alama kwa jedwali moja; rasimu huhifadhiwa kwenye kifaa chako hadi uzihifadhi kwenye mfumo.</p></div>{error&&<p className="alert error">{error}</p>}{notice&&<p className="alert success">{notice}</p>}
+ <div className="panel"><div className="panel-heading"><h2>Mitihani uliyopewa</h2><span className="count">{assigned.length}</span></div>{!assigned.length?<div className="empty">Hakuna ombi la matokeo ulilopewa kwa sasa.</div>:<div className="request-list">{assigned.map(item=><article className="request" key={item.id}><div><strong>{item.subject_name}</strong><p>{item.request?.title} · {item.request?.exam_type} · {item.request?.form} · {item.request?.year}</p><small>{item.progress?.students_entered||0}/{item.progress?.students_total||item.students?.length||0} alama zimehifadhiwa</small></div><div className="request-actions"><button className="secondary small" onClick={()=>{setSelected(item);setError('');setNotice('')}}>Fungua Markbook</button><button className="secondary small" onClick={()=>complete(item)} disabled={item.progress?.status==='completed'}>Wasilisha</button></div></article>)}</div>}</div>
+ {selected&&<section className="panel"><div className="panel-heading"><div><h2>{selected.subject_name} · {selected.request?.title}</h2><p className="muted" style={{textAlign:'left'}}>Kidato {selected.request?.form} · {selected.students?.length||0} wanafunzi</p></div><button className="icon-button" onClick={()=>setSelected(null)}>✕</button></div><div className="flex flex-wrap items-center justify-between gap-3 mb-3"><p className="hint" style={{margin:0}}>Rasimu: {filled} alama zipo tayari. Hifadhi ili zitumwe kwenye mfumo.</p><button onClick={saveAll} disabled={saving||!filled}>{saving?'Inahifadhi…':'Hifadhi Alama ('+filled+')'}</button></div><div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:480}}><thead><tr><th style={{textAlign:'left',padding:10}}>Namba</th><th style={{textAlign:'left',padding:10}}>Jina la mwanafunzi</th><th style={{padding:10,width:130}}>Alama / 100</th></tr></thead><tbody>{(selected.students||[]).map(student=><tr key={student.student_id} style={{borderTop:'1px solid var(--border)'}}><td style={{padding:10,fontSize:12}}>{student.student_number}</td><td style={{padding:10,fontSize:13}}>{student.student_name}</td><td style={{padding:8}}><input aria-label={'Alama za '+student.student_name} type="number" min="0" max="100" step="0.01" inputMode="decimal" value={draft[student.student_id]??''} onChange={e=>setDraft(v=>({...v,[student.student_id]:e.target.value}))} style={{width:'100%',padding:9,border:'1px solid var(--border)',borderRadius:8,background:'var(--surface)'}}/></td></tr>)}</tbody></table></div><p className="hint">Alama hazihifadhiwi moja moja kwenye server. Rasimu huhifadhiwa kwenye kifaa hiki; ukibonyeza Hifadhi, mfumo hukagua wanafunzi na alama zote kabla ya kuhifadhi kwa pamoja.</p></section>}</>
 }
