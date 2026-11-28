@@ -330,7 +330,7 @@ async function handleDashboard(profileId: string): Promise<Response> {
   const requestIds = [...new Set(assigned.map((item) => String(item.request_id)).filter(Boolean))]
   const subjectIds = assigned.map((item) => String(item.id))
   const requestRows = requestIds.length
-    ? await rows("result_requests?select=id,title,exam_type,form,year,instructions,due_at,status,created_at&id=" + inFilter(requestIds))
+    ? await rows("result_requests?select=id,title,exam_type,form,year,instructions,due_at,status,workflow_status,exam_date,max_marks,grading_scale,created_at&id=" + inFilter(requestIds))
     : []
   const progressRows = subjectIds.length
     ? await rows("teacher_result_progress?select=id,request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." +
@@ -504,6 +504,55 @@ async function updateProgress(requestSubjectId: string, profileId: string, compl
   }
 }
 
+
+async function handleSaveMarksBulk(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const requestSubjectId = String(body.requestSubjectId ?? "");
+  const rawEntries = Array.isArray(body.entries) ? body.entries : [];
+  if (!/^[0-9a-f-]{36}$/i.test(requestSubjectId) || rawEntries.length < 1 || rawEntries.length > 500) return json({ error: "Chagua ombi sahihi na ingiza alama za wanafunzi 1 hadi 500." }, 400);
+  const assigned = await assignedSubject(requestSubjectId, profileId);
+  if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403);
+  const requestRows = await rows("result_requests?select=id,status,workflow_status,max_marks&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1");
+  const request = requestRows[0];
+  if (!request || request.status !== "open" || String(request.workflow_status ?? "open") !== "open") return json({ error: "Uingizaji wa alama umefungwa baada ya kuwasilisha mtihani kwa uhakiki." }, 409);
+  const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId));
+  const rosterMap = new Map(roster.map((item: any) => [String(item.student_id), item]));
+  const seen = new Set<string>();
+  const payload = [];
+  const maxMarks = Number(request.max_marks ?? 100);
+  for (const raw of rawEntries) {
+    const item = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+    const studentId = String(item.studentId ?? "");
+    const marks = Number(item.marks);
+    if (!studentId || !Number.isFinite(marks) || marks < 0 || marks > maxMarks) return json({ error: "Alama lazima ziwe kati ya 0 na " + maxMarks + ". Hakuna kilichohifadhiwa." }, 400);
+    if (seen.has(studentId)) return json({ error: "Mwanafunzi amejirudia kwenye orodha ya alama." }, 400);
+    seen.add(studentId);
+    const student = rosterMap.get(studentId);
+    if (!student) return json({ error: "Mwanafunzi hayupo kwenye orodha rasmi ya mtihani. Hakuna kilichohifadhiwa." }, 403);
+    payload.push({ request_subject_id: requestSubjectId, profile_id: profileId, student_id: studentId, student_number: String(student.student_number), student_name: String(student.student_name), marks, updated_at: new Date().toISOString() });
+  }
+  const query = new URLSearchParams({ on_conflict: "request_subject_id,student_number" });
+  await write("teacher_result_entries?" + query.toString(), "POST", payload, "resolution=merge-duplicates,return=minimal");
+  await updateProgress(requestSubjectId, profileId);
+  return json({ ok: true, saved: payload.length });
+}
+async function handleTeacherPerformance(profileId: string): Promise<Response> {
+  const progress = await rows("teacher_result_progress?select=request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." + encodeURIComponent(profileId) + "&order=updated_at.desc&limit=500");
+  const ids = progress.map((item: any) => String(item.request_subject_id));
+  const assigned = ids.length ? await rows("result_request_subjects?select=id,request_id,subject_name&assigned_profile_id=eq." + encodeURIComponent(profileId) + "&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") : [];
+  const requestIds = [...new Set(assigned.map((item: any) => String(item.request_id)))];
+  const requests = requestIds.length ? await rows("result_requests?select=id,title,exam_type,form,year,due_at,workflow_status,created_at&id=in.(" + requestIds.map(encodeURIComponent).join(",") + ")") : [];
+  const tasks = assigned.map((item: any) => {
+    const p = progress.find((x: any) => x.request_subject_id === item.id) ?? {};
+    const r = requests.find((x: any) => x.id === item.request_id) ?? {};
+    const total = Number(p.students_total ?? 0), entered = Number(p.students_entered ?? 0), complete = p.status === "completed";
+    const late = Boolean(r.due_at && Date.parse(r.due_at) < Date.now() && !complete);
+    return { requestSubjectId: item.id, subject: item.subject_name, title: r.title ?? "Mtihani", examType: r.exam_type ?? "", form: r.form ?? "", year: r.year ?? "", dueAt: r.due_at ?? null, status: p.status ?? "in_progress", total, entered, percent: total > 0 ? Math.min(100, Math.round(entered / total * 100)) : 0, completedAt: p.completed_at ?? null, late };
+  });
+  const completed = tasks.filter((x: any) => x.status === "completed").length;
+  const totalStudents = tasks.reduce((sum: number, x: any) => sum + x.total, 0), enteredStudents = tasks.reduce((sum: number, x: any) => sum + x.entered, 0);
+  return json({ metrics: { tasks: tasks.length, completed, pending: tasks.length - completed, late: tasks.filter((x: any) => x.late).length, completionRate: tasks.length ? Math.round(completed / tasks.length * 100) : 0, marksCompletionRate: totalStudents ? Math.round(enteredStudents / totalStudents * 100) : 0 }, tasks });
+}
+
 async function handleSaveMark(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const entry = body.entry && typeof body.entry === "object" ? body.entry as Record<string, unknown> : {}
   const requestSubjectId = String(entry.requestSubjectId ?? "")
@@ -518,8 +567,8 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
   if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
   const studentNumber = String(roster[0].student_number)
   const studentName = String(roster[0].student_name)
-  const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
-  if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
+  const requestRows = await rows("result_requests?select=id,status,workflow_status&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1")
+  if (!requestRows[0] || requestRows[0].status !== "open" || String(requestRows[0].workflow_status ?? "open") !== "open") return json({ error: "Ombi hili limefungwa kwa mabadiliko ya alama." }, 409)
 
   const upsertQuery = new URLSearchParams({ on_conflict: "request_subject_id,student_number" })
   await write(
@@ -544,8 +593,8 @@ async function handleComplete(body: Record<string, unknown>, profileId: string):
   const requestSubjectId = String(body.requestSubjectId ?? "")
   const assigned = await assignedSubject(requestSubjectId, profileId)
   if (!assigned) return json({ error: "Huna ruhusa ya kukamilisha somo hili." }, 403)
-  const requestRows = await rows("result_requests?select=id,status&id=eq." + assigned.request_id + "&limit=1")
-  if (!requestRows[0] || requestRows[0].status !== "open") return json({ error: "Ombi hili limefungwa." }, 409)
+  const requestRows = await rows("result_requests?select=id,status,workflow_status&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1")
+  if (!requestRows[0] || requestRows[0].status !== "open" || String(requestRows[0].workflow_status ?? "open") !== "open") return json({ error: "Ombi hili limefungwa kwa uwasilishaji." }, 409)
   const roster = await rows("result_request_students?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId))
   const marks = await rows("teacher_result_entries?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&profile_id=eq." + encodeURIComponent(profileId))
   if (!roster.length || marks.length < roster.length) {
@@ -659,6 +708,8 @@ Deno.serve(async (req: Request) => {
     if (action === "push_unsubscribe") return await handlePushUnsubscribe(body, session.profileId)
     if (action === "update_profile") return await handleUpdateProfile(body, session.profileId)
     if (action === "save_mark") return await handleSaveMark(body, session.profileId)
+    if (action === "save_marks_bulk") return await handleSaveMarksBulk(body, session.profileId)
+    if (action === "teacher_performance") return await handleTeacherPerformance(session.profileId)
     if (action === "complete_subject") return await handleComplete(body, session.profileId)
     return json({ error: "Unsupported action" }, 400)
   } catch (error) {
