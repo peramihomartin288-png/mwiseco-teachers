@@ -558,8 +558,8 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
   const requestSubjectId = String(entry.requestSubjectId ?? "")
   const studentId = String(entry.studentId ?? "")
   const marks = Number(entry.marks)
-  if (!/^[0-9a-f-]{36}$/i.test(studentId) || !Number.isFinite(marks) || marks < 0 || marks > 100) {
-    return json({ error: "Chagua mwanafunzi kwenye orodha na weka alama kati ya 0–100." }, 400)
+  if (!/^[0-9a-f-]{36}$/i.test(studentId) || !Number.isFinite(marks) || marks < 0) {
+    return json({ error: "Chagua mwanafunzi kwenye orodha na weka alama zisizo hasi." }, 400)
   }
   const assigned = await assignedSubject(requestSubjectId, profileId)
   if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403)
@@ -567,8 +567,9 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
   if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
   const studentNumber = String(roster[0].student_number)
   const studentName = String(roster[0].student_name)
-  const requestRows = await rows("result_requests?select=id,status,workflow_status&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1")
+  const requestRows = await rows("result_requests?select=id,status,workflow_status,max_marks&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1")
   if (!requestRows[0] || requestRows[0].status !== "open" || String(requestRows[0].workflow_status ?? "open") !== "open") return json({ error: "Ombi hili limefungwa kwa mabadiliko ya alama." }, 409)
+  if (marks > Number(requestRows[0].max_marks ?? 100)) return json({ error: "Alama zimezidi kiwango cha juu cha mtihani." }, 400)
 
   const upsertQuery = new URLSearchParams({ on_conflict: "request_subject_id,student_number" })
   await write(
