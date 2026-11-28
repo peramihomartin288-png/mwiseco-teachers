@@ -12,6 +12,7 @@ import Requests from './pages/Requests.jsx'
 import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
 import SubjectApprovals from './pages/SubjectApprovals.jsx'
+import TeacherPerformance from './pages/TeacherPerformance.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 const TIMEOUT_MS = 15 * 60 * 1000 // Dakika 15
@@ -116,6 +117,7 @@ export default function App() {
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/maombi" element={<Requests />} />
+            <Route path="/utendaji" element={<TeacherPerformance />} />
             <Route path="/uhakiki-masomo" element={<SubjectApprovals />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/wasifu" element={<Profile />} />
