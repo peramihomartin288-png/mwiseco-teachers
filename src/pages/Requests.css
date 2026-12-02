@@ -31,3 +31,5 @@
   .entry-grid { grid-template-columns: 1fr; }
   .entry-grid button { grid-column: span 1; }
 }
+
+@keyframes mwMarkErrorPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.72); } }
