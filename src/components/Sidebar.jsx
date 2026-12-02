@@ -5,6 +5,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout }) {
   const navItems = [
     { path: '/', label: 'Dashibodi', icon: '📊' },
     { path: '/maombi', label: 'Smart Markbook', icon: '📝' },
+    { path: '/wanafunzi-wa-somo', label: 'Wanafunzi wa Somo', icon: '👥' },
     { path: '/utendaji', label: 'Teacher Performance', icon: '📈' },
     { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' },
     { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
