@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Requests from './pages/Requests.jsx'
 import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
+import Settings from './pages/Settings.jsx'
 import SubjectApprovals from './pages/SubjectApprovals.jsx'
 import TeacherPerformance from './pages/TeacherPerformance.jsx'
 import SubjectRoster from './pages/SubjectRoster.jsx'
@@ -123,6 +124,7 @@ export default function App() {
             <Route path="/uhakiki-masomo" element={<SubjectApprovals />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/wasifu" element={<Profile />} />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Route>
