@@ -513,7 +513,6 @@ async function updateProgress(requestSubjectId: string, profileId: string, compl
     await write("teacher_result_progress", "POST", {
       request_subject_id: requestSubjectId,
       profile_id: profileId,
-      students_total: 0,
       ...patch,
     })
   }
