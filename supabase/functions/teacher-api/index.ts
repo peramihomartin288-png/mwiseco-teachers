@@ -487,16 +487,17 @@ async function handleRemoveSubjectStudent(body: Record<string, unknown>, profile
   }
   const enrollment = (await rows("student_subjects?select=id,approval_status&student_id=eq." + encodeURIComponent(studentId) +
     "&subject_id=eq." + encodeURIComponent(subjectId) + "&academic_year=eq." + encodeURIComponent(String(student.academic_year)) + "&limit=1"))[0];
-  if (!enrollment || enrollment.approval_status !== "approved") {
-    return json({ error: "Mwanafunzi huyu hajaidhinishwa kwenye somo hili au tayari ameondolewa." }, 404);
+  if (!enrollment || enrollment.approval_status === "rejected") {
+    return json({ error: "Mwanafunzi huyu hayupo tena kwenye orodha ya somo hili." }, 404);
   }
   // Preserve the enrollment record for audit/re-addition; rejected rows are excluded from the active roster.
-  await write(
-    "student_subjects?id=eq." + encodeURIComponent(enrollment.id) + "&approval_status=eq.approved",
+  const updated = await write(
+    "student_subjects?id=eq." + encodeURIComponent(enrollment.id) + "&approval_status=in.(approved,pending)",
     "PATCH",
     { approval_status: "rejected", approval_note: "Usajili wa somo umeondolewa na mwalimu anayehusika." },
-    "return=minimal",
+    "return=representation",
   );
+  if (!Array.isArray(updated) || updated.length === 0) return json({ error: "Orodha imebadilika. Sasisha ukurasa ujaribu tena." }, 409);
   return json({ ok: true });
 }
 
