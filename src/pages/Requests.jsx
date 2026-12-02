@@ -3,12 +3,12 @@ import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import './Requests.css'
 export default function Requests(){
- const {data,token,loading,refresh}=useOutletContext();const [selected,setSelected]=useState(null);const [draft,setDraft]=useState({});const [saving,setSaving]=useState(false);const [autoStatus,setAutoStatus]=useState({});const [error,setError]=useState('');const [notice,setNotice]=useState('');const [submitTarget,setSubmitTarget]=useState(null);const [submitting,setSubmitting]=useState(false)
+ const {data,token,loading,refresh}=useOutletContext();const [selected,setSelected]=useState(null);const [draft,setDraft]=useState({});const [draftFor,setDraftFor]=useState(null);const [autoStatus,setAutoStatus]=useState({});const [error,setError]=useState('');const [notice,setNotice]=useState('');const [submitTarget,setSubmitTarget]=useState(null);const [submitting,setSubmitting]=useState(false)
  const assigned=data?.requests||[]
- useEffect(()=>{if(!selected)return;const key='mwiseco_markbook_'+selected.id;const saved=localStorage.getItem(key);const initial={};(selected.students||[]).forEach(s=>{if(s.is_abs)initial[s.student_id]='ABS';else if(s.mark!==null&&s.mark!==undefined)initial[s.student_id]=String(s.mark)});try{setDraft({...initial,...(saved?JSON.parse(saved):{})})}catch{setDraft(initial)}},[selected?.id])
+ useEffect(()=>{if(!selected){setDraftFor(null);return}setDraftFor(null);const key='mwiseco_markbook_'+selected.id;const saved=localStorage.getItem(key);const initial={};(selected.students||[]).forEach(s=>{if(s.is_abs)initial[s.student_id]='ABS';else if(s.mark!==null&&s.mark!==undefined)initial[s.student_id]=String(s.mark)});try{setDraft({...initial,...(saved?JSON.parse(saved):{})})}catch{setDraft(initial)}setDraftFor(selected.id)},[selected?.id])
  useEffect(()=>{if(selected)localStorage.setItem('mwiseco_markbook_'+selected.id,JSON.stringify(draft))},[selected?.id,draft])
  useEffect(()=>{
-  if(!selected)return
+  if(!selected||draftFor!==selected.id)return
   const timer=setTimeout(async()=>{
    const max=Number(selected.request?.max_marks||100)
    const changed=(selected.students||[]).map(s=>({student:s,value:String(draft[s.student_id]??'').trim(),saved:s.is_abs?'ABS':(s.mark!==null&&s.mark!==undefined?String(s.mark):'')})).filter(x=>x.value!==x.saved)
@@ -26,7 +26,7 @@ export default function Requests(){
    }catch(e){setAutoStatus(v=>({...v,...Object.fromEntries(valid.map(x=>[x.student.student_id,'error']))}));setError(e.message||'Kuna alama ambazo hazijahifadhiwa. Jaribu tena.')}
   },850)
   return ()=>clearTimeout(timer)
- },[draft,selected?.id,token])
+ },[draft,draftFor,selected?.id,token])
  const filled=useMemo(()=>Object.values(draft).filter(v=>String(v).trim()!=='').length,[draft])
  async function complete(item){setError('');setNotice('');setSubmitting(true);try{await teacherApi.completeSubject(token,item.id);setNotice('Alama zimewasilishwa kwa Secretary. Somo limefungwa kwa marekebisho ya mwalimu.');setSubmitTarget(null);setSelected(null);await refresh()}catch(e){setError(e.message)}finally{setSubmitting(false)}}
  if(loading)return <p className="muted">Inapakia maombi…</p>
