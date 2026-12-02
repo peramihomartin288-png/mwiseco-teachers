@@ -2,7 +2,28 @@ import { supabase } from '../lib/supabase.js'
 async function callTeacherFunction(payload, token) {
   if (!supabase) throw new Error('Supabase haijaunganishwa. Weka mipangilio kwenye .env.local.')
   const { data, error } = await supabase.functions.invoke('teacher-api', { body: payload, headers: token ? { 'x-teacher-session': token } : {} })
-  if (error) throw new Error(error.message || 'Ombi halikufanikiwa.')
+  if (error) {
+    // Supabase FunctionsHttpError carries the Edge Function Response in context.
+    // Read its JSON message so teachers see the actual reason (e.g. incomplete roster).
+    const context = error.context
+    if (context && typeof context.clone === 'function') {
+      try {
+        const response = context.clone()
+        const contentType = response.headers?.get?.('content-type') || ''
+        if (contentType.includes('application/json')) {
+          const details = await response.json()
+          const message = details?.error || details?.message || details?.hint
+          if (message) throw new Error(String(message))
+        } else {
+          const message = (await response.text()).trim()
+          if (message) throw new Error(message.slice(0, 300))
+        }
+      } catch (detailsError) {
+        if (detailsError instanceof Error && detailsError.message !== error.message) throw detailsError
+      }
+    }
+    throw new Error(error.message || 'Ombi halikufanikiwa. Jaribu tena.')
+  }
   if (data?.error) throw new Error(data.error)
   return data
 }
