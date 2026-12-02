@@ -598,8 +598,11 @@ async function handleComplete(body: Record<string, unknown>, profileId: string):
   if (!requestRows[0] || requestRows[0].status !== "open" || String(requestRows[0].workflow_status ?? "open") !== "open") return json({ error: "Ombi hili limefungwa kwa uwasilishaji." }, 409)
   const roster = await rows("result_request_students?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId))
   const marks = await rows("teacher_result_entries?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&profile_id=eq." + encodeURIComponent(profileId))
-  if (!roster.length || marks.length < roster.length) {
-    return json({ error: "Huwezi kumaliza kabla ya kuhifadhi alama za wanafunzi wote." }, 409)
+  const rosterIds = new Set(roster.map((item: any) => String(item.student_id)))
+  const markedIds = new Set(marks.map((item: any) => String(item.student_id)))
+  const missing = [...rosterIds].filter((id) => !markedIds.has(id))
+  if (!rosterIds.size || missing.length > 0 || markedIds.size !== rosterIds.size) {
+    return json({ error: "Huwezi kuwasilisha. Hakikisha kila mwanafunzi kwenye orodha rasmi ana alama iliyohifadhiwa." }, 409)
   }
   await updateProgress(requestSubjectId, profileId, true)
   await notifySecretary(
