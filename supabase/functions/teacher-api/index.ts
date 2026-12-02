@@ -502,7 +502,27 @@ async function handleRemoveSubjectStudent(body: Record<string, unknown>, profile
 }
 
 function normalizeApprovalValue(value: unknown): string {
-  return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")
+  return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/\\s+/g, " ")
+}
+
+const NEW_CURRICULUM_CORE = new Set([
+  "mathematics", "basic mathematics", "kiswahili", "english", "english language",
+  "business study", "business studies", "business education", "geography",
+  "historia ya tanzania na maadili",
+])
+const OLD_CURRICULUM_CORE = new Set([
+  "civics", "kiswahili", "english", "english language", "mathematics",
+  "basic mathematics", "history", "biology", "geography",
+])
+
+function isElectiveSubjectForForm(subjectName: string, formName: string, cohortStartYear?: number | null): boolean {
+  const formNumber = Number(normalizeApprovalValue(formName).match(/form\\s*(\\d+)/)?.[1] ?? 0)
+  if (!formNumber) return false
+  const oldCurriculum = cohortStartYear != null
+    ? Number(cohortStartYear) <= 2024
+    : formNumber === 4
+  const coreSubjects = oldCurriculum ? OLD_CURRICULUM_CORE : NEW_CURRICULUM_CORE
+  return !coreSubjects.has(normalizeApprovalValue(subjectName))
 }
 
 async function approvalReviewer(profileId: string): Promise<any | null> {
@@ -513,12 +533,15 @@ async function approvalReviewer(profileId: string): Promise<any | null> {
   const subjects = String(profile.subject ?? "").split(/[,;|]/).map(normalizeApprovalValue).filter(Boolean)
   const forms = Array.isArray(profile.forms) ? profile.forms.map(normalizeApprovalValue) : []
   if (!subjects.length || !forms.length) return null
+  const hasElective = subjects.some(subject => forms.some(form => isElectiveSubjectForForm(subject, form)))
+  if (!hasElective) return null
   return { ...profile, _subjectKeys: subjects, _formKeys: forms }
 }
 
-function reviewerCanReview(reviewer: any, subjectName: string, formName: string): boolean {
+function reviewerCanReview(reviewer: any, subjectName: string, formName: string, cohortStartYear?: number | null): boolean {
   return reviewer._subjectKeys.includes(normalizeApprovalValue(subjectName))
     && reviewer._formKeys.includes(normalizeApprovalValue(formName))
+    && isElectiveSubjectForForm(subjectName, formName, cohortStartYear)
 }
 
 async function handleListSubjectApprovals(profileId: string): Promise<Response> {
@@ -546,7 +569,7 @@ async function handleListSubjectApprovals(profileId: string): Promise<Response> 
   const idChunkSize = 80
   for (let i = 0; i < studentIds.length; i += idChunkSize) {
     const chunk = studentIds.slice(i, i + idChunkSize)
-    students.push(...await rows("students?select=id,student_number,full_name,sex,form_id,academic_year&id=" + inFilter(chunk)))
+    students.push(...await rows("students?select=id,student_number,full_name,sex,form_id,academic_year,cohort_start_year&id=" + inFilter(chunk)))
   }
   const formIds = [...new Set(students.map(x => String(x.form_id)))]
   const formRows: any[] = []
@@ -560,7 +583,7 @@ async function handleListSubjectApprovals(profileId: string): Promise<Response> 
     const form = formRows.find(x => x.id === student?.form_id)
     return { ...item, student: student ?? null, subject: subject ?? null, form: form?.name ?? null }
   }
-  const eligiblePending = pending.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form))
+  const eligiblePending = pending.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form, x.student.cohort_start_year))
   const eligibleHistory = history.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form))
   return json({
     pending: eligiblePending,
@@ -585,13 +608,13 @@ async function handleReviewStudentSubject(body: Record<string, unknown>, profile
   const enrollment = (await rows("student_subjects?select=id,student_id,subject_id,academic_year,approval_status&id=eq." + encodeURIComponent(enrollmentId) + "&limit=1"))[0]
   if (!enrollment || enrollment.approval_status !== "pending") return json({ error: "Ombi hili halipo kwenye orodha ya yanayosubiri au tayari limehakikiwa." }, 409)
   const [studentRows, subjectRows] = await Promise.all([
-    rows("students?select=id,form_id&id=eq." + encodeURIComponent(enrollment.student_id) + "&limit=1"),
+    rows("students?select=id,form_id,cohort_start_year&id=eq." + encodeURIComponent(enrollment.student_id) + "&limit=1"),
     rows("subjects?select=id,name&id=eq." + encodeURIComponent(enrollment.subject_id) + "&limit=1"),
   ])
   const student = studentRows[0], subject = subjectRows[0]
   if (!student || !subject) return json({ error: "Taarifa za mwanafunzi au somo hazijapatikana." }, 404)
   const form = (await rows("forms?select=id,name&id=eq." + encodeURIComponent(student.form_id) + "&limit=1"))[0]
-  if (!form || !reviewerCanReview(reviewer, subject.name, form.name)) return json({ error: "Unaweza kuhakiki masomo na vidato ulivyopangiwa pekee." }, 403)
+  if (!form || !reviewerCanReview(reviewer, subject.name, form.name, student.cohort_start_year)) return json({ error: "Unaweza kuhakiki masomo na vidato ulivyopangiwa pekee." }, 403)
 
   const rpcResponse = await db("rpc/review_student_subject_enrollment", {
     method: "POST",
