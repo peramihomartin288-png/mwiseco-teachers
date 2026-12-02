@@ -533,7 +533,7 @@ async function approvalReviewer(profileId: string): Promise<any | null> {
   const subjects = String(profile.subject ?? "").split(/[,;|]/).map(normalizeApprovalValue).filter(Boolean)
   const forms = Array.isArray(profile.forms) ? profile.forms.map(normalizeApprovalValue) : []
   if (!subjects.length || !forms.length) return null
-  const hasElective = subjects.some(subject => forms.some(form => isElectiveSubjectForForm(subject, form)))
+  const hasElective = subjects.some(subject => forms.some((form: string) => isElectiveSubjectForForm(subject, form)))
   if (!hasElective) return null
   return { ...profile, _subjectKeys: subjects, _formKeys: forms }
 }
