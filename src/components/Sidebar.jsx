@@ -1,17 +1,18 @@
 import { NavLink } from 'react-router-dom'
 import logoImg from '../assets/logo.png'
+import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
-export default function Sidebar({ isOpen, closeSidebar, onLogout }) {
+export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
   const navItems = [
     { path: '/', label: 'Dashibodi', icon: '📊' },
     { path: '/maombi', label: 'Smart Markbook', icon: '📝' },
     { path: '/wanafunzi-wa-somo', label: 'Wanafunzi wa Somo', icon: '👥' },
     { path: '/utendaji', label: 'Teacher Performance', icon: '📈' },
-    { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' },
     { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
     { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
+  if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' })
 
   return (
     <>
