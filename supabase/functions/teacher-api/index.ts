@@ -837,6 +837,39 @@ async function uploadProfileImage(dataUrl: string, profileId: string): Promise<s
   return SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/teacher-avatars/" + objectPath;
 }
 
+async function handleTeachingPreferences(profileId: string, body?: Record<string, unknown>, save = false): Promise<Response> {
+  const profile = (await rows("profiles?select=id,self_selected_subject_ids,self_selected_form_ids&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
+  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404);
+  const [subjects, forms] = await Promise.all([
+    rows("subjects?select=id,name&order=name.asc&limit=500"),
+    rows("forms?select=id,name&order=name.asc&limit=100"),
+  ]);
+  let subjectIds = Array.isArray(profile.self_selected_subject_ids) ? profile.self_selected_subject_ids.map(String) : [];
+  let formIds = Array.isArray(profile.self_selected_form_ids) ? profile.self_selected_form_ids.map(String) : [];
+  if (save) {
+    const requestedSubjects = Array.isArray(body?.subjectIds) ? [...new Set(body.subjectIds.map(String))] : [];
+    const requestedForms = Array.isArray(body?.formIds) ? [...new Set(body.formIds.map(String))] : [];
+    if (requestedSubjects.length > 30 || requestedForms.length > 4) return json({ error: "Idadi ya masomo au vidato imezidi kiwango kinachoruhusiwa." }, 400);
+    const validSubjects = new Set(subjects.map((item: any) => String(item.id)));
+    const validForms = new Set(forms.map((item: any) => String(item.id)));
+    if (requestedSubjects.some((id: string) => !validSubjects.has(id)) || requestedForms.some((id: string) => !validForms.has(id))) {
+      return json({ error: "Kuna somo au kidato kisichotambulika. Chagua kutoka kwenye orodha." }, 400);
+    }
+    subjectIds = requestedSubjects;
+    formIds = requestedForms;
+    await write("profiles?id=eq." + encodeURIComponent(profileId), "PATCH", {
+      self_selected_subject_ids: subjectIds,
+      self_selected_form_ids: formIds,
+    });
+  }
+  return json({
+    subjects: subjects.map((item: any) => ({ id: String(item.id), name: String(item.name) })),
+    forms: forms.map((item: any) => ({ id: String(item.id), name: String(item.name) })),
+    selectedSubjectIds: subjectIds,
+    selectedFormIds: formIds,
+  });
+}
+
 async function handleUpdateProfile(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const patch: Record<string, unknown> = {};
   if (body.fullName !== undefined) {
@@ -932,7 +965,7 @@ Deno.serve(async (req: Request) => {
     if (action === "read_notification") return await handleReadNotification(body, session.profileId)
     if (action === "push_subscribe") return await handlePushSubscription(body, session.profileId)
     if (action === "push_unsubscribe") return await handlePushUnsubscribe(body, session.profileId)
-    if (action === "update_profile") return await handleUpdateProfile(body, session.profileId)
+    if (action === "teaching_preferences") return await handleTeachingPreferences(session.profileId)\n    if (action === "save_teaching_preferences") return await handleTeachingPreferences(session.profileId, body, true)\n    if (action === "update_profile") return await handleUpdateProfile(body, session.profileId)
     if (action === "change_pin") return await handleChangePin(body, session.profileId)
     if (action === "save_mark") return await handleSaveMark(body, session.profileId)
     if (action === "save_marks_bulk") return await handleSaveMarksBulk(body, session.profileId)
