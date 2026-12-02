@@ -1,11 +1,11 @@
-import React from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { useState } from 'react'
 import './Profile.css'
 
 export default function Profile() {
   const { teacher } = useOutletContext()
+  const [imageFailed, setImageFailed] = useState(false)
   const imageUrl = teacher?.image_url || ''
-  const [imageFailed, setImageFailed] = React.useState(false)
   return (
     <>
       <div className="welcome">
