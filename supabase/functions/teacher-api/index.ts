@@ -469,6 +469,17 @@ async function assignedSubject(requestSubjectId: string, profileId: string): Pro
   return (await rows("result_request_subjects?" + query.toString()))[0] ?? null
 }
 
+async function subjectAlreadyCompleted(requestSubjectId: string, profileId: string): Promise<boolean> {
+  const query = new URLSearchParams({
+    select: "status",
+    request_subject_id: "eq." + requestSubjectId,
+    profile_id: "eq." + profileId,
+    limit: "1",
+  })
+  const progress = (await rows("teacher_result_progress?" + query.toString()))[0]
+  return progress?.status === "completed"
+}
+
 async function updateProgress(requestSubjectId: string, profileId: string, completed = false) {
   const query = new URLSearchParams({
     select: "id,students_total,students_entered,status",
@@ -511,6 +522,7 @@ async function handleSaveMarksBulk(body: Record<string, unknown>, profileId: str
   if (!/^[0-9a-f-]{36}$/i.test(requestSubjectId) || rawEntries.length < 1 || rawEntries.length > 500) return json({ error: "Chagua ombi sahihi na ingiza alama za wanafunzi 1 hadi 500." }, 400);
   const assigned = await assignedSubject(requestSubjectId, profileId);
   if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403);
+  if (await subjectAlreadyCompleted(requestSubjectId, profileId)) return json({ error: "Somo tayari limewasilishwa kwa Secretary; uhariri wa alama umefungwa." }, 409);
   const requestRows = await rows("result_requests?select=id,status,workflow_status,max_marks&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1");
   const request = requestRows[0];
   if (!request || request.status !== "open" || String(request.workflow_status ?? "open") !== "open") return json({ error: "Uingizaji wa alama umefungwa baada ya kuwasilisha mtihani kwa uhakiki." }, 409);
@@ -563,6 +575,7 @@ async function handleSaveMark(body: Record<string, unknown>, profileId: string):
   }
   const assigned = await assignedSubject(requestSubjectId, profileId)
   if (!assigned) return json({ error: "Huna ruhusa ya kuingiza alama kwenye somo hili." }, 403)
+  if (await subjectAlreadyCompleted(requestSubjectId, profileId)) return json({ error: "Somo tayari limewasilishwa kwa Secretary; uhariri wa alama umefungwa." }, 409)
   const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")
   if (!roster[0]) return json({ error: "Mwanafunzi hayupo kwenye orodha ya ombi hili." }, 403)
   const studentNumber = String(roster[0].student_number)
@@ -596,6 +609,7 @@ async function handleComplete(body: Record<string, unknown>, profileId: string):
   if (!assigned) return json({ error: "Huna ruhusa ya kukamilisha somo hili." }, 403)
   const requestRows = await rows("result_requests?select=id,status,workflow_status&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1")
   if (!requestRows[0] || requestRows[0].status !== "open" || String(requestRows[0].workflow_status ?? "open") !== "open") return json({ error: "Ombi hili limefungwa kwa uwasilishaji." }, 409)
+  if (await subjectAlreadyCompleted(requestSubjectId, profileId)) return json({ ok: true, alreadyCompleted: true })
   const roster = await rows("result_request_students?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId))
   const marks = await rows("teacher_result_entries?select=student_id&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&profile_id=eq." + encodeURIComponent(profileId))
   const rosterIds = new Set(roster.map((item: any) => String(item.student_id)))
