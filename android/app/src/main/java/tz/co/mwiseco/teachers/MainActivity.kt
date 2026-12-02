@@ -69,6 +69,7 @@ private fun MwisecoTeacherApp() {
     var teacher by remember { mutableStateOf(JSONObject()) }
     var pin by remember { mutableStateOf("") }
     var page by remember { mutableStateOf("Dashibodi") }
+    var menuExpanded by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(JSONObject()) }
     var busy by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf("") }
@@ -200,37 +201,40 @@ private fun MwisecoTeacherApp() {
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier.fillMaxWidth().background(Navy).padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Image(MwisecoLogo(), null, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
-                            Column(Modifier.weight(1f)) {
-                                Text("MWISECO TEACHERS", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("Mwisho wa Shamba Secondary School", color = TextMuted, fontSize = 11.sp)
-                            }
-                            Text("v${BuildConfig.VERSION_NAME}", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text("Karibu, ${teacher.optString("full_name", "Mwalimu")}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(teacher.optString("subject", "Masomo yako") + " · " + teacher.optString("role", "Mwalimu"), color = TextMuted, fontSize = 12.sp)
-                    }
-
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Modifier.fillMaxWidth().height(64.dp).background(Color(0xCC000000)).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        listOf("Dashibodi", "Maombi", "Taarifa", "Wasifu", "Ujumbe", "Vipya").forEach { item ->
-                            FilterChip(
-                                selected = page == item,
-                                onClick = { page = item; pageError = ""; notice = "" },
-                                label = { Text(item, fontSize = 12.sp) }
-                            )
+                        Box {
+                            TextButton(onClick = { menuExpanded = true }) { Text("☰", color = TextMain, fontSize = 25.sp) }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(SurfaceDark)) {
+                                listOf("Dashibodi", "Maombi", "Taarifa", "Wasifu", "Ujumbe", "Vipya").forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item, color = if (page == item) Green else TextMain) },
+                                        onClick = { page = item; menuExpanded = false; pageError = ""; notice = "" }
+                                    )
+                                }
+                                HorizontalDivider(color = BorderDark)
+                                DropdownMenuItem(
+                                    text = { Text("Toka kwenye mfumo", color = ErrorRed) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        val activeToken = token
+                                        scope.launch {
+                                            try { if (activeToken != null) teacherApi(JSONObject().put("action", "logout"), activeToken) } catch (_: Exception) {}
+                                            token = null; dashboard = JSONObject(); teacher = JSONObject(); page = "Dashibodi"
+                                            selectedRequest = null; messages = JSONArray(); loginError = ""; pageError = ""; notice = ""
+                                        }
+                                    }
+                                )
+                            }
                         }
+                        Text("MWISECO TEACHERS", color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        RemoteAvatar(null, teacher.optString("image_url"), teacher.optString("full_name", "Mwalimu"), 40.dp)
                     }
-
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (pageError.isNotBlank()) NoticeCard(pageError, true)
@@ -286,8 +290,8 @@ private fun MwisecoTeacherApp() {
                                 val requests = dashboard.optJSONArray("requests") ?: JSONArray()
                                 val active = (0 until requests.length()).count { requests.optJSONObject(it)?.optJSONObject("progress")?.optString("status") != "completed" }
                                 val completed = (0 until requests.length()).count { requests.optJSONObject(it)?.optJSONObject("progress")?.optString("status") == "completed" }
-                                Text("Dashibodi", color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                Text("Muhtasari wa kazi zako za matokeo.", color = TextMuted, fontSize = 13.sp)
+                                Text("Karibu, " + teacher.optString("full_name", "Mwalimu").substringBefore(" "), color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Text(teacher.optString("subject", "Masomo yako") + " · " + teacher.optString("role", "Mwalimu"), color = TextMuted, fontSize = 13.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     StatCard("Jumla ya maombi", requests.length().toString(), Modifier.weight(1f))
                                     StatCard("Yanayoendelea", active.toString(), Modifier.weight(1f))
@@ -591,7 +595,7 @@ private fun NoticeCard(text: String, isError: Boolean) {
 }
 
 @Composable
-private fun RemoteAvatar(localData: String?, remoteUrl: String, name: String) {
+private fun RemoteAvatar(localData: String?, remoteUrl: String, name: String, size: androidx.compose.ui.unit.Dp = 88.dp) {
     var bitmap by remember(localData, remoteUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     LaunchedEffect(localData, remoteUrl) {
         bitmap = withContext(Dispatchers.IO) {
@@ -610,10 +614,10 @@ private fun RemoteAvatar(localData: String?, remoteUrl: String, name: String) {
         }
     }
     if (bitmap != null) {
-        Image(bitmap!!, "Picha ya wasifu", Modifier.size(88.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        Image(bitmap!!, "Picha ya wasifu", Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
     } else {
-        Box(Modifier.size(88.dp).clip(CircleShape).background(Green), contentAlignment = Alignment.Center) {
-            Text(name.firstOrNull()?.uppercase() ?: "M", color = Color.Black, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(size).clip(CircleShape).background(Green), contentAlignment = Alignment.Center) {
+            Text(name.firstOrNull()?.uppercase() ?: "M", color = Color.Black, fontSize = if (size < 60.dp) 17.sp else 34.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
