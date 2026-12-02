@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import { teacherApi } from './services/teacherApi.js'
+import { teacherHasElectiveSubject } from './lib/electiveSubjects.js'
 import logoImg from './assets/logo.png'
 
 // Pages & Layout
@@ -121,7 +122,7 @@ export default function App() {
             <Route path="/maombi" element={<Requests />} />
             <Route path="/wanafunzi-wa-somo" element={<SubjectRoster />} />
             <Route path="/utendaji" element={<TeacherPerformance />} />
-            <Route path="/uhakiki-masomo" element={<SubjectApprovals />} />
+            <Route path="/uhakiki-masomo" element={teacherHasElectiveSubject(session.teacher) ? <SubjectApprovals /> : <Navigate to="/" replace />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/wasifu" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
