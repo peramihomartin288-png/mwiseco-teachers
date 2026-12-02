@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val TEACHER_FEATURE_MANIFEST = "https://raw.githubusercontent.com/peramihomartin288-png/mwiseco-teachers/android-native/android/ota/teacher-features.json"
+private const val TEACHER_FEATURE_MANIFEST = "https://raw.githubusercontent.com/peramihomartin288-png/mwiseco-releases/main/teacher-features.json"
 
 data class RemoteTeacherFeature(
     val id: String,
