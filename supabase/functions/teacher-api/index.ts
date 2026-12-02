@@ -869,6 +869,35 @@ async function handleUpdateProfile(body: Record<string, unknown>, profileId: str
   return json({ ok: true, teacher: profile });
 }
 
+
+async function handleChangePin(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const currentPin = typeof body.currentPin === "string" ? body.currentPin : "";
+  const newPin = typeof body.newPin === "string" ? body.newPin : "";
+  if (!/^\\d{4}$/.test(currentPin) || !/^\\d{4}$/.test(newPin)) return json({ error: "PIN lazima iwe na tarakimu nne." }, 400);
+  if (currentPin === newPin) return json({ error: "PIN mpya lazima iwe tofauti na ya sasa." }, 400);
+  const own = await rows("teacher_credentials?select=id,pin_salt,pin_hash,iterations&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true");
+  if (own.length !== 1) return json({ error: "Akaunti haina PIN moja hai inayotambulika. Wasiliana na Secretary." }, 409);
+  const credential = own[0];
+  const iterations = Number(credential.iterations ?? DEFAULT_ITERATIONS);
+  if (iterations < PIN_ITERATIONS_MIN || iterations > PIN_ITERATIONS_MAX) return json({ error: "Mipangilio ya PIN si sahihi. Wasiliana na Secretary." }, 500);
+  const currentHash = await derivePinHash(currentPin, fromHex(String(credential.pin_salt)), iterations);
+  if (!safeEqual(currentHash, String(credential.pin_hash))) return json({ error: "PIN ya sasa si sahihi." }, 401);
+  const active = await rows("teacher_credentials?select=profile_id,pin_salt,pin_hash,iterations&is_active=eq.true");
+  for (const item of active) {
+    if (String(item.profile_id) === profileId) continue;
+    const rounds = Number(item.iterations ?? DEFAULT_ITERATIONS);
+    if (rounds < PIN_ITERATIONS_MIN || rounds > PIN_ITERATIONS_MAX) continue;
+    const candidate = await derivePinHash(newPin, fromHex(String(item.pin_salt)), rounds);
+    if (safeEqual(candidate, String(item.pin_hash))) return json({ error: "PIN hiyo tayari inatumiwa na akaunti nyingine. Chagua PIN tofauti." }, 409);
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const pinHash = await derivePinHash(newPin, salt, DEFAULT_ITERATIONS);
+  await write("teacher_credentials?id=eq." + encodeURIComponent(String(credential.id)) + "&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true", "PATCH", {
+    pin_salt: hex(salt), pin_hash: pinHash, iterations: DEFAULT_ITERATIONS
+  });
+  return json({ ok: true });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders })
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405)
@@ -904,6 +933,7 @@ Deno.serve(async (req: Request) => {
     if (action === "push_subscribe") return await handlePushSubscription(body, session.profileId)
     if (action === "push_unsubscribe") return await handlePushUnsubscribe(body, session.profileId)
     if (action === "update_profile") return await handleUpdateProfile(body, session.profileId)
+    if (action === "change_pin") return await handleChangePin(body, session.profileId)
     if (action === "save_mark") return await handleSaveMark(body, session.profileId)
     if (action === "save_marks_bulk") return await handleSaveMarksBulk(body, session.profileId)
     if (action === "clear_mark") return await handleClearMark(body, session.profileId)
