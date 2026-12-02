@@ -466,7 +466,7 @@ private fun MwisecoTeacherApp() {
                                 scope.launch {
                                     checkingUpdate = true; updateMessage = ""
                                     try {
-                                        remoteFeatures = fetchTeacherFeatures()
+                                        remoteFeatures = fetchTeacherFeatures(context)
                                         updateMessage = if (remoteFeatures.isEmpty()) "Hakuna kipengele kipya kwa sasa."
                                             else "${remoteFeatures.size} kipengele/moduli kimepatikana. Fungua sehemu ya Vipya."
                                         featuresError = ""
