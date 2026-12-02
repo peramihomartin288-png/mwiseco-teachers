@@ -530,16 +530,34 @@ async function handleListSubjectApprovals(profileId: string): Promise<Response> 
   const subjectIds = subjectRows.map(x => String(x.id))
   if (!subjectIds.length) return json({ pending: [], history: [], counts: { pending: 0, approved: 0, rejected: 0 } })
 
-  const pending = await rows("student_subjects?select=id,student_id,subject_id,academic_year,approval_status,created_at,approval_note&approval_status=eq.pending&subject_id=" + inFilter(subjectIds) + "&order=created_at.asc&limit=500")
+  // Load pending enrollments in small pages. Large IN filters containing hundreds
+  // of UUIDs can exceed URL/proxy limits and make the whole endpoint unavailable.
+  const pending: any[] = []
+  const pendingPath = "student_subjects?select=id,student_id,subject_id,academic_year,approval_status,created_at,approval_note&approval_status=eq.pending&subject_id=" + inFilter(subjectIds) + "&order=created_at.asc"
+  const pageSize = 100
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await rows(pendingPath + "&limit=" + pageSize + "&offset=" + offset)
+    pending.push(...page)
+    if (page.length < pageSize) break
+  }
   const history = await rows("student_subject_approval_history?select=id,student_subject_id,student_id,subject_id,academic_year,previous_status,new_status,reviewed_by_profile_id,reviewer_name,note,reviewed_at&subject_id=" + inFilter(subjectIds) + "&order=reviewed_at.desc&limit=100")
   const studentIds = [...new Set([...pending.map(x => String(x.student_id)), ...history.map(x => String(x.student_id))])]
-  const students = studentIds.length ? await rows("students?select=id,student_number,full_name,sex,form_id,academic_year&id=" + inFilter(studentIds)) : []
+  const students: any[] = []
+  const idChunkSize = 80
+  for (let i = 0; i < studentIds.length; i += idChunkSize) {
+    const chunk = studentIds.slice(i, i + idChunkSize)
+    students.push(...await rows("students?select=id,student_number,full_name,sex,form_id,academic_year&id=" + inFilter(chunk)))
+  }
   const formIds = [...new Set(students.map(x => String(x.form_id)))]
-  const forms = formIds.length ? await rows("forms?select=id,name&id=" + inFilter(formIds)) : []
+  const formRows: any[] = []
+  for (let i = 0; i < formIds.length; i += idChunkSize) {
+    const chunk = formIds.slice(i, i + idChunkSize)
+    formRows.push(...await rows("forms?select=id,name&id=" + inFilter(chunk)))
+  }
   const enrich = (item: any) => {
     const student = students.find(x => x.id === item.student_id)
     const subject = subjectRows.find(x => x.id === item.subject_id)
-    const form = forms.find(x => x.id === student?.form_id)
+    const form = formRows.find(x => x.id === student?.form_id)
     return { ...item, student: student ?? null, subject: subject ?? null, form: form?.name ?? null }
   }
   const eligiblePending = pending.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form))
