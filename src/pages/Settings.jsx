@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import './Profile.css'
@@ -11,10 +11,26 @@ export default function Settings() {
   const [currentPin, setCurrentPin] = useState('')
   const [newPin, setNewPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
+  const [catalog, setCatalog] = useState({ subjects: [], forms: [], selectedSubjectIds: [], selectedFormIds: [] })
+  const [subjectToAdd, setSubjectToAdd] = useState('')
+  const [loadingPreferences, setLoadingPreferences] = useState(true)
+  const [savingPreferences, setSavingPreferences] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPin, setSavingPin] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    teacherApi.teachingPreferences(token).then(data => {
+      if (alive) setCatalog(data)
+    }).catch(e => {
+      if (alive) setError(e.message)
+    }).finally(() => {
+      if (alive) setLoadingPreferences(false)
+    })
+    return () => { alive = false }
+  }, [token])
 
   function chooseImage(event) {
     const file = event.target.files?.[0]
@@ -25,6 +41,21 @@ export default function Settings() {
     reader.onloadend = () => setImage(String(reader.result || ''))
     reader.readAsDataURL(file)
     setError('')
+  }
+
+  function addSubject() {
+    if (!subjectToAdd || catalog.selectedSubjectIds.includes(subjectToAdd)) return
+    setCatalog(old => ({ ...old, selectedSubjectIds: [...old.selectedSubjectIds, subjectToAdd] }))
+    setSubjectToAdd('')
+  }
+
+  async function saveTeachingPreferences(event) {
+    event.preventDefault(); setError(''); setNotice(''); setSavingPreferences(true)
+    try {
+      const result = await teacherApi.saveTeachingPreferences(token, catalog.selectedSubjectIds, catalog.selectedFormIds)
+      setCatalog(old => ({ ...old, selectedSubjectIds: result.selectedSubjectIds, selectedFormIds: result.selectedFormIds }))
+      setNotice('Mapendeleo ya masomo na vidato yamehifadhiwa. Mgawo rasmi wa Secretary haujabadilika.')
+    } catch (e) { setError(e.message) } finally { setSavingPreferences(false) }
   }
 
   async function saveProfile(event) {
@@ -40,7 +71,7 @@ export default function Settings() {
 
   async function savePin(event) {
     event.preventDefault(); setError(''); setNotice('')
-    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
+    if (!/^\\d{4}$/.test(currentPin) || !/^\\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
     if (newPin !== confirmPin) { setError('PIN mpya na uthibitisho wake havifanani.'); return }
     if (currentPin === newPin) { setError('PIN mpya lazima iwe tofauti na ya sasa.'); return }
     setSavingPin(true)
@@ -53,15 +84,49 @@ export default function Settings() {
 
   return (
     <>
-      <div className="welcome"><h1 className="page-title">Settings</h1><p className="muted" style={{textAlign:'left'}}>Simamia taarifa za wasifu na usalama wa akaunti yako.</p></div>
+      <div className="welcome"><h1 className="page-title">Settings</h1><p className="muted" style={{textAlign:'left'}}>Simamia taarifa za wasifu, masomo unayopendelea kufundisha na usalama wa akaunti.</p></div>
       {error && <p className="alert error">{error}</p>}
       {notice && <p className="alert success">{notice}</p>}
+      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
+        <h3>Masomo na Vidato Ninavyofundisha</h3>
+        <p className="muted">Chagua masomo kutoka kwenye orodha rasmi ya shule. Unaweza kuongeza masomo mengi na kuchagua vidato zaidi ya kimoja.</p>
+        <p className="muted"><strong>Muhimu:</strong> Haya ni mapendeleo ya mwalimu tu. Secretary ndiye anayepanga mgawo rasmi. Kubadilisha hapa hakubadilishi Result Request, kazi ulizokabidhiwa, wala ruhusa zako.</p>
+        {loadingPreferences ? <p className="muted">Inapakia masomo na vidato…</p> : (
+          <form className="edit-form" onSubmit={saveTeachingPreferences}>
+            <label>Ongeza Somo
+              <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+                <select value={subjectToAdd} onChange={e=>setSubjectToAdd(e.target.value)} style={{flex:'1 1 220px'}}>
+                  <option value="">Chagua somo</option>
+                  {catalog.subjects.filter(s=>!catalog.selectedSubjectIds.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+                <button className="btn-primary" type="button" onClick={addSubject} disabled={!subjectToAdd}>+ Add Somo</button>
+              </div>
+            </label>
+            <div>
+              <strong>Masomo Yangu</strong>
+              {catalog.selectedSubjectIds.length === 0 ? <p className="muted">Bado hujachagua somo.</p> : <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+                {catalog.selectedSubjectIds.map(id => {
+                  const subject = catalog.subjects.find(s=>s.id===id)
+                  return <span key={id} style={{display:'inline-flex',gap:8,alignItems:'center',padding:'7px 10px',border:'1px solid var(--border)',borderRadius:20}}>{subject?.name || 'Somo'} <button type="button" aria-label="Ondoa somo" onClick={()=>setCatalog(old=>({...old,selectedSubjectIds:old.selectedSubjectIds.filter(x=>x!==id)}))}>×</button></span>
+                })}
+              </div>}
+            </div>
+            <div>
+              <strong>Vidato Ninavyopendelea Kufundisha</strong>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,marginTop:10}}>
+                {catalog.forms.map(form=><label key={form.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={catalog.selectedFormIds.includes(form.id)} onChange={e=>setCatalog(old=>({...old,selectedFormIds:e.target.checked?[...old.selectedFormIds,form.id]:old.selectedFormIds.filter(x=>x!==form.id)}))}/>{form.name}</label>)}
+              </div>
+            </div>
+            <button className="btn-primary" type="submit" disabled={savingPreferences}>{savingPreferences ? 'Inahifadhi…' : 'Hifadhi Masomo na Vidato'}</button>
+          </form>
+        )}
+      </section>
       <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
         <h3>Badilisha Wasifu</h3>
         <form className="edit-form" onSubmit={saveProfile}>
           <label>Jina Kamili<input value={name} onChange={e=>setName(e.target.value)} required maxLength={180}/></label>
           <label>Cheo / Wajibu<input value={teacher?.role || ''} readOnly /></label>
-          <label>Somo / Idara<input value={teacher?.subject || ''} readOnly /></label>
+          <label>Somo / Idara Rasmi<input value={teacher?.subject || ''} readOnly /></label>
           <label>Maelezo Mafupi (Bio)<textarea value={bio} onChange={e=>setBio(e.target.value)} rows="4" maxLength={1000}/></label>
           <label>Picha ya Wasifu<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage}/></label>
           <small className="muted">JPG, PNG au WebP; isizidi MB 5.</small>
@@ -72,9 +137,9 @@ export default function Settings() {
         <h3>Badilisha PIN</h3>
         <p className="muted">Thibitisha PIN yako ya sasa kabla ya kuweka PIN mpya ya tarakimu nne.</p>
         <form className="edit-form" onSubmit={savePin}>
-          <label>PIN ya Sasa<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
-          <label>PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
-          <label>Thibitisha PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
+          <label>PIN ya Sasa<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
+          <label>PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
+          <label>Thibitisha PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
           <button className="btn-primary" type="submit" disabled={savingPin}>{savingPin ? 'Inabadilisha…' : 'Badilisha PIN'}</button>
         </form>
       </section>
