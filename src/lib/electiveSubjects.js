@@ -1,4 +1,4 @@
-const normalize = value => String(value ?? '').trim().toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ')
+const normalize = value => String(value ?? '').trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ')
 
 const NEW_CURRICULUM_CORE = new Set([
   'mathematics', 'basic mathematics', 'kiswahili', 'english', 'english language',
@@ -12,7 +12,7 @@ const OLD_CURRICULUM_CORE = new Set([
 ])
 
 export function isElectiveSubjectForForm(subjectName, formName) {
-  const formMatch = normalize(formName).match(/form\\s*(\\d+)/)
+  const formMatch = normalize(formName).match(/form\s*(\d+)/)
   if (!formMatch) return false
   const coreSubjects = Number(formMatch[1]) === 4 ? OLD_CURRICULUM_CORE : NEW_CURRICULUM_CORE
   return !coreSubjects.has(normalize(subjectName))
