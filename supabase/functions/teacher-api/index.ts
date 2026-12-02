@@ -875,7 +875,7 @@ async function handleChangePin(body: Record<string, unknown>, profileId: string)
   const newPin = typeof body.newPin === "string" ? body.newPin : "";
   if (!/^\\d{4}$/.test(currentPin) || !/^\\d{4}$/.test(newPin)) return json({ error: "PIN lazima iwe na tarakimu nne." }, 400);
   if (currentPin === newPin) return json({ error: "PIN mpya lazima iwe tofauti na ya sasa." }, 400);
-  const own = await rows("teacher_credentials?select=id,pin_salt,pin_hash,iterations&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true");
+  const own = await rows("teacher_credentials?select=profile_id,pin_salt,pin_hash,iterations&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true");
   if (own.length !== 1) return json({ error: "Akaunti haina PIN moja hai inayotambulika. Wasiliana na Secretary." }, 409);
   const credential = own[0];
   const iterations = Number(credential.iterations ?? DEFAULT_ITERATIONS);
@@ -892,7 +892,7 @@ async function handleChangePin(body: Record<string, unknown>, profileId: string)
   }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const pinHash = await derivePinHash(newPin, salt, DEFAULT_ITERATIONS);
-  await write("teacher_credentials?id=eq." + encodeURIComponent(String(credential.id)) + "&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true", "PATCH", {
+  await write("teacher_credentials?profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true", "PATCH", {
     pin_salt: hex(salt), pin_hash: pinHash, iterations: DEFAULT_ITERATIONS
   });
   return json({ ok: true });
