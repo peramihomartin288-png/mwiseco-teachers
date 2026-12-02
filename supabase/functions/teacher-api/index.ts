@@ -315,55 +315,55 @@ async function handlePushUnsubscribe(body: Record<string, unknown>, profileId: s
 }
 
 async function handleDashboard(profileId: string): Promise<Response> {
-  const profileQuery = new URLSearchParams({
-    select: "id,full_name,role,subject,bio,image_url",
-    id: "eq." + profileId,
-    limit: "1",
-  })
-  const profile = (await rows("profiles?" + profileQuery.toString()))[0]
-  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404)
+  const profileQuery = new URLSearchParams({ select: "id,full_name,role,subject,bio,image_url", id: "eq." + profileId, limit: "1" });
+  const profile = (await rows("profiles?" + profileQuery.toString()))[0];
+  if (!profile) return json({ error: "Akaunti ya mwalimu haipatikani." }, 404);
 
-  const assigned = await rows(
-    "result_request_subjects?select=id,request_id,subject_id,subject_name,assigned_profile_id,created_at&assigned_profile_id=eq." +
-      profileId + "&order=created_at.desc",
-  )
-  const requestIds = [...new Set(assigned.map((item) => String(item.request_id)).filter(Boolean))]
-  const subjectIds = assigned.map((item) => String(item.id))
+  // A teacher sees only roster rows assigned to their own profile, while the
+  // subject-level total is calculated from the complete subject roster.
+  const ownRoster = await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&assigned_profile_id=eq." +
+    encodeURIComponent(profileId) + "&order=student_number.asc&limit=10000");
+  const subjectIds = [...new Set(ownRoster.map((x: any) => String(x.request_subject_id)))];
+  const assigned = subjectIds.length
+    ? await rows("result_request_subjects?select=id,request_id,subject_id,subject_name,assigned_profile_id,created_at&id=" + inFilter(subjectIds) + "&order=created_at.desc")
+    : [];
+  const requestIds = [...new Set(assigned.map((item: any) => String(item.request_id)).filter(Boolean))];
   const requestRows = requestIds.length
     ? await rows("result_requests?select=id,title,exam_type,form,year,instructions,due_at,status,workflow_status,exam_date,max_marks,grading_scale,created_at&id=" + inFilter(requestIds))
-    : []
+    : [];
   const progressRows = subjectIds.length
     ? await rows("teacher_result_progress?select=id,request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." +
-      profileId + "&request_subject_id=" + inFilter(subjectIds))
-    : []
-  const rosterRows = subjectIds.length
-    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name&request_subject_id=" + inFilter(subjectIds) + "&order=student_number.asc")
-    : []
+      encodeURIComponent(profileId) + "&request_subject_id=" + inFilter(subjectIds))
+    : [];
+  const allRosterRows = subjectIds.length
+    ? await rows("result_request_students?select=id,request_subject_id,student_id,student_number,student_name,assigned_profile_id&request_subject_id=" + inFilter(subjectIds) + "&order=student_number.asc&limit=20000")
+    : [];
   const markRows = subjectIds.length
     ? await rows("teacher_result_entries?select=id,request_subject_id,student_id,student_number,student_name,marks&profile_id=eq." + profileId + "&request_subject_id=" + inFilter(subjectIds))
-    : []
+    : [];
   const [legacyNotifications, staffNotifications] = await Promise.all([
     rows("teacher_notifications?select=id,title,message,read_at,created_at&profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
     rows("staff_notifications?select=id,title,message,read_at,created_at,event_type,payload&recipient_type=eq.teacher&recipient_profile_id=eq." + profileId + "&order=created_at.desc&limit=30"),
-  ])
+  ]);
   const notifications = [...legacyNotifications, ...staffNotifications]
     .map((item) => ({ ...item, source: legacyNotifications.some((x) => x.id === item.id) ? "legacy" : "staff" }))
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-    .slice(0, 50)
-  const requests = assigned
-    .map((item) => ({
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 50);
+  const requests = assigned.map((item: any) => {
+    const ownStudents = ownRoster.filter((student: any) => student.request_subject_id === item.id);
+    const subjectRoster = allRosterRows.filter((student: any) => student.request_subject_id === item.id);
+    return {
       ...item,
-      request: requestRows.find((request) => request.id === item.request_id) ?? null,
-      progress: progressRows.find((progress) => progress.request_subject_id === item.id) ?? null,
-      students: rosterRows.filter((student) => student.request_subject_id === item.id).map((student) => ({
+      request: requestRows.find((request: any) => request.id === item.request_id) ?? null,
+      progress: progressRows.find((progress: any) => progress.request_subject_id === item.id) ?? null,
+      subject_students_total: subjectRoster.length,
+      students: ownStudents.map((student: any) => ({
         ...student,
-        mark: markRows.find((mark) => mark.student_id === student.student_id || mark.student_number === student.student_number)?.marks ?? null,
+        mark: markRows.find((mark: any) => mark.student_id === student.student_id || mark.student_number === student.student_number)?.marks ?? null,
       })),
-    }))
-    .filter((item) => item.request?.status !== "closed")
-  return json({ teacher: profile, requests, notifications, progress: progressRows })
+    };
+  }).filter((item: any) => item.request?.status !== "closed");
+  return json({ teacher: profile, requests, notifications, progress: progressRows });
 }
-
 
 function normalizeApprovalValue(value: unknown): string {
   return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")
@@ -459,14 +459,13 @@ async function handleReviewStudentSubject(body: Record<string, unknown>, profile
 }
 
 async function assignedSubject(requestSubjectId: string, profileId: string): Promise<any | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(requestSubjectId)) return null
-  const query = new URLSearchParams({
-    select: "id,request_id,subject_name,assigned_profile_id",
-    id: "eq." + requestSubjectId,
-    assigned_profile_id: "eq." + profileId,
-    limit: "1",
-  })
-  return (await rows("result_request_subjects?" + query.toString()))[0] ?? null
+  if (!/^[0-9a-f-]{36}$/i.test(requestSubjectId)) return null;
+  const query = new URLSearchParams({ select: "id,request_id,subject_name", id: "eq." + requestSubjectId, limit: "1" });
+  const subject = (await rows("result_request_subjects?" + query.toString()))[0];
+  if (!subject) return null;
+  const allocation = await rows("result_request_students?select=id&request_subject_id=eq." +
+    encodeURIComponent(requestSubjectId) + "&assigned_profile_id=eq." + encodeURIComponent(profileId) + "&limit=1");
+  return allocation.length ? subject : null;
 }
 
 async function subjectAlreadyCompleted(requestSubjectId: string, profileId: string): Promise<boolean> {
@@ -497,7 +496,12 @@ async function updateProgress(requestSubjectId: string, profileId: string, compl
   if (!countResponse.ok) throw new Error("Could not count saved marks")
   const range = countResponse.headers.get("content-range") ?? ""
   const entered = Number(range.split("/")[1] ?? "0")
+  const rosterCountResponse = await db("result_request_students?select=id&request_subject_id=eq." +
+    encodeURIComponent(requestSubjectId) + "&assigned_profile_id=eq." + encodeURIComponent(profileId), { headers: { Prefer: "count=exact" } });
+  if (!rosterCountResponse.ok) throw new Error("Could not count assigned students");
+  const rosterCount = Number((rosterCountResponse.headers.get("content-range") ?? "").split("/")[1] ?? "0");
   const patch = {
+    students_total: Number.isFinite(rosterCount) ? rosterCount : 0,
     students_entered: Number.isFinite(entered) ? entered : 0,
     status: completed ? "completed" : "in_progress",
     completed_at: completed ? new Date().toISOString() : null,
@@ -526,7 +530,7 @@ async function handleSaveMarksBulk(body: Record<string, unknown>, profileId: str
   const requestRows = await rows("result_requests?select=id,status,workflow_status,max_marks&id=eq." + encodeURIComponent(assigned.request_id) + "&limit=1");
   const request = requestRows[0];
   if (!request || request.status !== "open" || String(request.workflow_status ?? "open") !== "open") return json({ error: "Uingizaji wa alama umefungwa baada ya kuwasilisha mtihani kwa uhakiki." }, 409);
-  const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId));
+  const roster = await rows("result_request_students?select=student_id,student_number,student_name&request_subject_id=eq." + encodeURIComponent(requestSubjectId) + "&assigned_profile_id=eq." + encodeURIComponent(profileId));
   const rosterMap = new Map(roster.map((item: any) => [String(item.student_id), item]));
   const seen = new Set<string>();
   const payload = [];
@@ -550,7 +554,7 @@ async function handleSaveMarksBulk(body: Record<string, unknown>, profileId: str
 async function handleTeacherPerformance(profileId: string): Promise<Response> {
   const progress = await rows("teacher_result_progress?select=request_subject_id,students_total,students_entered,status,completed_at,updated_at&profile_id=eq." + encodeURIComponent(profileId) + "&order=updated_at.desc&limit=500");
   const ids = progress.map((item: any) => String(item.request_subject_id));
-  const assigned = ids.length ? await rows("result_request_subjects?select=id,request_id,subject_name&assigned_profile_id=eq." + encodeURIComponent(profileId) + "&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") : [];
+  const assigned = ids.length ? await rows("result_request_subjects?select=id,request_id,subject_name&id=in.(" + ids.map(encodeURIComponent).join(",") + ")") : [];
   const requestIds = [...new Set(assigned.map((item: any) => String(item.request_id)))];
   const requests = requestIds.length ? await rows("result_requests?select=id,title,exam_type,form,year,due_at,workflow_status,created_at&id=in.(" + requestIds.map(encodeURIComponent).join(",") + ")") : [];
   const tasks = assigned.map((item: any) => {
