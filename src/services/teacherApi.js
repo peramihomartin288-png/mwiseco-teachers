@@ -32,6 +32,7 @@ export const teacherApi = {
   dashboard: (token) => callTeacherFunction({ action: 'dashboard' }, token),
   subjectRoster: (token) => callTeacherFunction({ action: 'subject_roster' }, token),
   addSubjectStudent: (token, subjectId, studentId) => callTeacherFunction({ action: 'add_subject_student', subjectId, studentId }, token),
+  removeSubjectStudent: (token, subjectId, studentId) => callTeacherFunction({ action: 'remove_subject_student', subjectId, studentId }, token),
   listSubjectApprovals: (token) => callTeacherFunction({ action: 'list_subject_approvals' }, token),
   reviewStudentSubject: (token, enrollmentId, status, note = '') => callTeacherFunction({ action: 'review_student_subject', enrollmentId, status, note }, token),
   saveMark: (token, entry) => callTeacherFunction({ action: 'save_mark', entry }, token),
