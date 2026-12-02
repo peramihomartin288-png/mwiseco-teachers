@@ -5,6 +5,7 @@ async function callTeacherFunction(payload, token) {
   if (error) {
     // Supabase FunctionsHttpError carries the Edge Function Response in context.
     // Read its JSON message so teachers see the actual reason (e.g. incomplete roster).
+    let detailMessage = ''
     const context = error.context
     if (context && typeof context.clone === 'function') {
       try {
@@ -12,17 +13,15 @@ async function callTeacherFunction(payload, token) {
         const contentType = response.headers?.get?.('content-type') || ''
         if (contentType.includes('application/json')) {
           const details = await response.json()
-          const message = details?.error || details?.message || details?.hint
-          if (message) throw new Error(String(message))
+          detailMessage = String(details?.error || details?.message || details?.hint || '')
         } else {
-          const message = (await response.text()).trim()
-          if (message) throw new Error(message.slice(0, 300))
+          detailMessage = (await response.text()).trim().slice(0, 300)
         }
-      } catch (detailsError) {
-        if (detailsError instanceof Error && detailsError.message !== error.message) throw detailsError
+      } catch {
+        // Fall back to the Supabase error if the response body cannot be read.
       }
     }
-    throw new Error(error.message || 'Ombi halikufanikiwa. Jaribu tena.')
+    throw new Error(detailMessage || error.message || 'Ombi halikufanikiwa. Jaribu tena.')
   }
   if (data?.error) throw new Error(data.error)
   return data
