@@ -71,6 +71,8 @@ private fun MwisecoTeacherApp() {
     var page by remember { mutableStateOf("Dashibodi") }
     var menuExpanded by remember { mutableStateOf(false) }
     var dashboard by remember { mutableStateOf(JSONObject()) }
+    var performance by remember { mutableStateOf(JSONObject()) }
+    var performanceLoading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf("") }
     var pageError by remember { mutableStateOf("") }
@@ -159,6 +161,17 @@ private fun MwisecoTeacherApp() {
     LaunchedEffect(page, token) {
         val activeToken = token
         if (page == "Ujumbe" && activeToken != null) loadMessages(activeToken)
+        if (page == "Teacher Performance" && activeToken != null) {
+            performanceLoading = true
+            try {
+                performance = teacherApi(JSONObject().put("action", "teacher_performance"), activeToken)
+                pageError = ""
+            } catch (e: Exception) {
+                pageError = e.message ?: "Imeshindikana kupakia tathmini ya utendaji."
+            } finally {
+                performanceLoading = false
+            }
+        }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -209,7 +222,7 @@ private fun MwisecoTeacherApp() {
                         Box {
                             TextButton(onClick = { menuExpanded = true }) { Text("☰", color = TextMain, fontSize = 25.sp) }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }, modifier = Modifier.background(SurfaceDark)) {
-                                listOf("Dashibodi", "Maombi", "Taarifa", "Wasifu", "Ujumbe", "Vipya").forEach { item ->
+                                listOf("Dashibodi", "Maombi", "Teacher Performance", "Taarifa", "Wasifu", "Ujumbe", "Vipya").forEach { item ->
                                     DropdownMenuItem(
                                         text = { Text(item, color = if (page == item) Green else TextMain) },
                                         onClick = { page = item; menuExpanded = false; pageError = ""; notice = "" }
@@ -403,6 +416,71 @@ private fun MwisecoTeacherApp() {
                                         TextButton(onClick = { selectedRequest = null }) { Text("Funga") }
                                     }
                                 }
+                            }
+                            "Teacher Performance" -> {
+                                val metrics = performance.optJSONObject("metrics") ?: JSONObject()
+                                val tasks = performance.optJSONArray("tasks") ?: JSONArray()
+                                Text("Teacher Performance", color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Muhtasari wa majukumu na uwasilishaji wa matokeo yako.", color = TextMuted, fontSize = 13.sp)
+                                if (performanceLoading) {
+                                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = Green)
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            StatCard("Majukumu", metrics.optInt("tasks", 0).toString(), Modifier.weight(1f))
+                                            StatCard("Yaliyokamilika", metrics.optInt("completed", 0).toString(), Modifier.weight(1f))
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            StatCard("Yanayosubiri", metrics.optInt("pending", 0).toString(), Modifier.weight(1f))
+                                            StatCard("Yaliyochelewa", metrics.optInt("late", 0).toString(), Modifier.weight(1f))
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            StatCard("Kukamilisha kazi", "${metrics.optInt("completionRate", 0)}%", Modifier.weight(1f))
+                                            StatCard("Alama zilizoingizwa", "${metrics.optInt("marksCompletionRate", 0)}%", Modifier.weight(1f))
+                                        }
+                                    }
+                                    Panel {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Historia ya Majukumu", color = TextMain, fontWeight = FontWeight.Bold)
+                                            Text(tasks.length().toString(), color = TextMuted, fontSize = 12.sp)
+                                        }
+                                        if (tasks.length() == 0) {
+                                            Text("Hakuna takwimu za kazi zilizopatikana bado.", color = TextMuted, fontSize = 13.sp)
+                                        } else {
+                                            (0 until tasks.length()).forEach { index ->
+                                                val task = tasks.optJSONObject(index) ?: JSONObject()
+                                                val percent = task.optInt("percent", 0).coerceIn(0, 100)
+                                                Text(task.optString("subject", "Somo") + " · " + task.optString("title", "Matokeo"), color = TextMain, fontWeight = FontWeight.SemiBold)
+                                                Text(listOf(task.optString("examType"), task.optString("form"), task.optString("year")).filter { it.isNotBlank() }.joinToString(" · "), color = TextMuted, fontSize = 11.sp)
+                                                Text("${task.optInt("entered", 0)}/${task.optInt("total", 0)} wanafunzi · $percent% · " + when {
+                                                    task.optString("status") == "completed" -> "Imekamilika"
+                                                    task.optBoolean("late") -> "Imechelewa"
+                                                    else -> "Inaendelea"
+                                                }, color = TextMuted, fontSize = 11.sp)
+                                                LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth(), color = Green, trackColor = BorderDark)
+                                                if (index < tasks.length() - 1) HorizontalDivider(color = BorderDark)
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedButton(
+                                    enabled = !performanceLoading,
+                                    onClick = {
+                                        val activeToken = token ?: return@OutlinedButton
+                                        scope.launch {
+                                            performanceLoading = true
+                                            try {
+                                                performance = teacherApi(JSONObject().put("action", "teacher_performance"), activeToken)
+                                                pageError = ""
+                                            } catch (e: Exception) {
+                                                pageError = e.message ?: "Imeshindikana kusasisha tathmini."
+                                            } finally { performanceLoading = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Sasisha tathmini") }
                             }
                             "Taarifa" -> {
                                 val notifications = dashboard.optJSONArray("notifications") ?: JSONArray()
