@@ -10,6 +10,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout }) {
     { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' },
     { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
+    { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
 
   return (
