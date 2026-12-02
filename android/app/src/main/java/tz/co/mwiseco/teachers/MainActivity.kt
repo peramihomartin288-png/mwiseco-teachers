@@ -5,11 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -72,8 +74,9 @@ private fun MwisecoTeacherApp() {
     var loginError by remember { mutableStateOf("") }
     var pageError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    var updateMessage by remember { mutableStateOf("") }
-    var checkingUpdate by remember { mutableStateOf(false) }
+    var latestAppUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateDownloadBusy by remember { mutableStateOf(false) }
+    var updateInstallMessage by remember { mutableStateOf("") }
     var remoteFeatures by remember { mutableStateOf(emptyList<RemoteTeacherFeature>()) }
     var featuresLoading by remember { mutableStateOf(false) }
     var featuresError by remember { mutableStateOf("") }
@@ -147,7 +150,10 @@ private fun MwisecoTeacherApp() {
         }
     }
 
-    LaunchedEffect(Unit) { remoteFeatures = loadCachedTeacherFeatures(context) }
+    LaunchedEffect(Unit) {
+        remoteFeatures = loadCachedTeacherFeatures(context)
+        latestAppUpdate = checkForAppUpdate(context)
+    }
 
     LaunchedEffect(page, token) {
         val activeToken = token
@@ -229,6 +235,37 @@ private fun MwisecoTeacherApp() {
                     ) {
                         if (pageError.isNotBlank()) NoticeCard(pageError, true)
                         if (notice.isNotBlank()) NoticeCard(notice, false)
+                        latestAppUpdate?.let { update ->
+                            Panel {
+                                Text("UPDATE MPYA INAPATIKANA", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("MWISECO Teachers v${update.versionName}", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Kuna toleo jipya la app. Pakua na usakinishe ili kupata maboresho.", color = TextMuted, fontSize = 12.sp)
+                                Button(
+                                    enabled = !updateDownloadBusy,
+                                    onClick = {
+                                        scope.launch {
+                                            updateDownloadBusy = true
+                                            updateInstallMessage = ""
+                                            try {
+                                                updateInstallMessage = installTeacherAppUpdate(context, update)
+                                            } catch (e: Exception) {
+                                                updateInstallMessage = e.message ?: "Imeshindikana kuandaa update."
+                                            } finally { updateDownloadBusy = false }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (updateDownloadBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                                    else Text("Pakua update v${update.versionName}")
+                                }
+                                if (updateInstallMessage.isNotBlank()) Text(updateInstallMessage, color = TextMuted, fontSize = 11.sp)
+                                if (update.releaseNotesUrl.isNotBlank()) {
+                                    TextButton(onClick = {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseNotesUrl)))
+                                    }) { Text("Maelezo ya toleo", color = Green) }
+                                }
+                            }
+                        }
                         when (page) {
                             "Vipya" -> {
                                 RemoteTeacherFeatures(remoteFeatures, featuresLoading, featuresError) { url ->
@@ -461,24 +498,6 @@ private fun MwisecoTeacherApp() {
                         Modifier.fillMaxWidth().background(SurfaceDark).padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            TextButton(enabled = !checkingUpdate, onClick = {
-                                scope.launch {
-                                    checkingUpdate = true; updateMessage = ""
-                                    try {
-                                        remoteFeatures = fetchTeacherFeatures(context)
-                                        updateMessage = if (remoteFeatures.isEmpty()) "Hakuna kipengele kipya kwa sasa."
-                                            else "${remoteFeatures.size} kipengele/moduli kimepatikana. Fungua sehemu ya Vipya."
-                                        featuresError = ""
-                                    } catch (e: Exception) {
-                                        featuresError = e.message ?: "Imeshindikana kuangalia updates."
-                                        updateMessage = featuresError
-                                    }
-                                    finally { checkingUpdate = false }
-                                }
-                            }) { Text(if (checkingUpdate) "Inaangalia updates…" else "Angalia updates", color = Green) }
-                            if (updateMessage.isNotBlank()) Text(updateMessage, color = TextMuted, fontSize = 10.sp)
-                        }
                         TextButton(onClick = {
                             val activeToken = token
                             scope.launch {
