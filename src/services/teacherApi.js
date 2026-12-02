@@ -43,4 +43,6 @@ export const teacherApi = {
   readNotification: (token, notificationId, source) => callTeacherFunction({ action: 'read_notification', notificationId, source }, token),
   updateProfile: (token, updates, imageBase64 = null) => callTeacherFunction({ action: 'update_profile', fullName: updates.full_name, bio: updates.bio, ...(imageBase64 ? { imageBase64 } : {}) }, token),
   changePin: (token, currentPin, newPin) => callTeacherFunction({ action: 'change_pin', currentPin, newPin }, token),
+  teachingPreferences: (token) => callTeacherFunction({ action: 'teaching_preferences' }, token),
+  saveTeachingPreferences: (token, subjectIds, formIds) => callTeacherFunction({ action: 'save_teaching_preferences', subjectIds, formIds }, token),
 }
