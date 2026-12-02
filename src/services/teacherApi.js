@@ -41,5 +41,6 @@ export const teacherApi = {
   performance: (token) => callTeacherFunction({ action: 'teacher_performance' }, token),
   completeSubject: (token, requestSubjectId) => callTeacherFunction({ action: 'complete_subject', requestSubjectId }, token),
   readNotification: (token, notificationId, source) => callTeacherFunction({ action: 'read_notification', notificationId, source }, token),
-  updateProfile: (token, updates, imageBase64 = null) => callTeacherFunction({ action: 'update_profile', fullName: updates.full_name, bio: updates.bio, ...(imageBase64 ? { imageBase64 } : {}) }),
+  updateProfile: (token, updates, imageBase64 = null) => callTeacherFunction({ action: 'update_profile', fullName: updates.full_name, bio: updates.bio, ...(imageBase64 ? { imageBase64 } : {}) }, token),
+  changePin: (token, currentPin, newPin) => callTeacherFunction({ action: 'change_pin', currentPin, newPin }, token),
 }
