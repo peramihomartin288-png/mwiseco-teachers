@@ -16,7 +16,7 @@ export default function Layout({ teacher, token, onLogout }) {
     try {
       const result = await teacherApi.dashboard(token)
       setData(result)
-      if (result?.teacher) setCurrentTeacher(result.teacher)
+      if (result?.teacher) setCurrentTeacher(prev => ({ ...prev, ...result.teacher, forms: result.teacher.forms ?? prev?.forms }))
     }
     catch (e) { console.error(e) }
     finally { setLoading(false) }
@@ -56,7 +56,7 @@ export default function Layout({ teacher, token, onLogout }) {
 
   return (
     <div className="app-layout">
-      <Sidebar isOpen={isSidebarOpen} closeSidebar={() => setIsSidebarOpen(false)} onLogout={onLogout} />
+      <Sidebar isOpen={isSidebarOpen} closeSidebar={() => setIsSidebarOpen(false)} onLogout={onLogout} teacher={currentTeacher} />
       
       <div className="main-wrapper">
         <header className="topbar">
