@@ -520,36 +520,45 @@ private fun MwisecoTeacherApp() {
 
 @Composable
 private fun LoginScreen(pin: String, onPinChange: (String) -> Unit, busy: Boolean, message: String, onLogin: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-    ) {
-        Image(MwisecoLogo(), null, Modifier.size(132.dp), contentScale = ContentScale.Fit)
-        Spacer(Modifier.height(18.dp))
-        Text("MWISECO Teachers", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Text("Mwisho wa Shamba Secondary School", color = TextMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(28.dp))
-        OutlinedTextField(
-            value = pin, onValueChange = onPinChange, label = { Text("PIN ya mwalimu") },
-            placeholder = { Text("Weka PIN yako") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = onLogin, enabled = !busy && pin.length == 4, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp)
-            else Text("Ingia kwenye mfumo")
+    Box(Modifier.fillMaxSize().background(Page), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 400.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xE609090B)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, BorderDark)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(MwisecoLogo(), null, Modifier.size(120.dp), contentScale = ContentScale.Fit)
+                    Text("MWISECO Teachers", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Weka PIN yako ili kuingia kwenye mfumo.", color = TextMuted, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pin, onValueChange = onPinChange, label = { Text("PIN ya mwalimu") },
+                        placeholder = { Text("Weka PIN yako") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(onClick = onLogin, enabled = !busy && pin.length == 4, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.Black, strokeWidth = 2.dp)
+                        else Text("Ingia kwenye mfumo")
+                    }
+                    if (message.isNotBlank()) Text(message, color = ErrorRed, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Toleo la Android • " + BuildConfig.VERSION_NAME, color = TextMuted, fontSize = 12.sp)
         }
-        if (message.isNotBlank()) {
-            Spacer(Modifier.height(14.dp))
-            Text(message, color = ErrorRed, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("Toleo la Android • ${BuildConfig.VERSION_NAME}", color = TextMuted, fontSize = 12.sp)
     }
 }
-
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Card(
