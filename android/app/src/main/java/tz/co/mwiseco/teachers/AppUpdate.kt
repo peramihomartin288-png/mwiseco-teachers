@@ -50,6 +50,12 @@ suspend fun checkForAppUpdate(context: Context): AppUpdate? = withContext(Dispat
         require(apkUri.scheme == "https" && apkUri.host == "github.com") {
             "Kiungo cha APK si chanzo salama kinachotambulika."
         }
+        if (notesUrl.isNotBlank()) {
+            val notesUri = Uri.parse(notesUrl)
+            require(notesUri.scheme == "https" && notesUri.host == "github.com") {
+                "Kiungo cha maelezo ya toleo si salama."
+            }
+        }
         AppUpdate(latestName, latestCode, apkUrl, notesUrl)
     } finally {
         connection.disconnect()
@@ -72,7 +78,7 @@ suspend fun installTeacherAppUpdate(context: Context, update: AppUpdate): String
             require(connection.responseCode in 200..299) {
                 "Imeshindikana kupakua APK (HTTP ${connection.responseCode})."
             }
-            val expected = connection.contentLengthLong
+            val expected = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             require(expected <= 150L * 1024L * 1024L) { "APK imezidi ukubwa unaoruhusiwa." }
             var total = 0L
             connection.inputStream.use { input ->
