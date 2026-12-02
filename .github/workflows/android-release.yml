@@ -70,6 +70,13 @@ jobs:
           printf 'ANDROID_KEY_ALIAS=%s\n' "$ALIAS" >> "$GITHUB_ENV"
           printf 'Using keystore alias: <%s>\n' "$ALIAS"
 
+      - name: Prepare verified APK delta library
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs
+          curl -fsSL "https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0.aar" -o android/app/libs/smartappupdates-2.0.0.aar
+          echo "54f3229b8fba73ca5c3797df686c9d1390b6938037a6c3d9e70aa4273c802b9e  android/app/libs/smartappupdates-2.0.0.aar" | sha256sum -c -
+
       - name: Build signed release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -111,6 +118,54 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_PATH=$RUNNER_TEMP/release/mwiseco-teachers-v${VERSION_NAME}.apk" >> "$GITHUB_ENV"
 
+      - name: Generate and verify delta update
+        env:
+          VERSION_NAME: ${{ env.VERSION_NAME }}
+          APK_PATH: ${{ env.APK_PATH }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/delta"
+          CLI="$RUNNER_TEMP/smartappupdates-2.0.0-cli-linux-x86_64.jar"
+          curl -fsSL "https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar" -o "$CLI"
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  $CLI" | sha256sum -c -
+          RELEASES="$(curl -fsSL -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/peramihomartin288-png/mwiseco-releases/releases?per_page=100')"
+          PREVIOUS="$(printf '%s' "$RELEASES" | jq -r '[.[] | select(.draft == false and (.tag_name | startswith("teacher-v"))) | {tag:.tag_name, assets:.assets}] | .[0] // empty')"
+          PATCH_PATH=""
+          PATCH_NAME=""
+          OLD_SHA=""
+          PATCH_SHA=""
+          PATCH_SIZE=""
+          TARGET_SHA="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          TARGET_SIZE="$(stat -c%s "$APK_PATH")"
+          if [ -n "$PREVIOUS" ]; then
+            OLD_URL="$(printf '%s' "$PREVIOUS" | jq -r '[.assets[] | select(.name | endswith(".apk"))][0].browser_download_url // empty')"
+            OLD_TAG="$(printf '%s' "$PREVIOUS" | jq -r '.tag')"
+            if [ -n "$OLD_URL" ] && [ "$OLD_URL" != "null" ]; then
+              OLD_APK="$RUNNER_TEMP/delta/previous.apk"
+              curl -fL --retry 3 "$OLD_URL" -o "$OLD_APK"
+              OLD_SHA="$(sha256sum "$OLD_APK" | awk '{print $1}')"
+              PREVIOUS_VERSION="${OLD_TAG#teacher-v}"
+              PATCH_NAME="mwiseco-teachers-v${VERSION_NAME}-from-${PREVIOUS_VERSION}.patch"
+              PATCH_PATH="$RUNNER_TEMP/delta/$PATCH_NAME"
+              java -jar "$CLI" diff "$OLD_APK" "$APK_PATH" "$PATCH_PATH"
+              REBUILT="$RUNNER_TEMP/delta/rebuilt.apk"
+              java -jar "$CLI" patch "$OLD_APK" "$REBUILT" "$PATCH_PATH"
+              cmp "$APK_PATH" "$REBUILT"
+              PATCH_SHA="$(sha256sum "$PATCH_PATH" | awk '{print $1}')"
+              PATCH_SIZE="$(stat -c%s "$PATCH_PATH")"
+              echo "Verified delta patch: $PATCH_SIZE bytes (full APK: $TARGET_SIZE bytes)"
+            fi
+          fi
+          {
+            echo "PATCH_PATH=$PATCH_PATH"
+            echo "PATCH_NAME=$PATCH_NAME"
+            echo "OLD_APK_SHA256=$OLD_SHA"
+            echo "PATCH_SHA256=$PATCH_SHA"
+            echo "PATCH_SIZE=$PATCH_SIZE"
+            echo "TARGET_APK_SHA256=$TARGET_SHA"
+            echo "TARGET_APK_SIZE=$TARGET_SIZE"
+          } >> "$GITHUB_ENV"
+
       - name: Publish APK to public MWISECO Releases repository
         id: publish
         uses: softprops/action-gh-release@v2
@@ -123,7 +178,9 @@ jobs:
             MWISECO Teachers native Android application.
             Version code: ${{ env.VERSION_CODE }}
           generate_release_notes: true
-          files: ${{ env.APK_PATH }}
+          files: |
+            ${{ env.APK_PATH }}
+            ${{ env.PATCH_PATH }}
 
       - name: Update public releases.json
         env:
@@ -132,6 +189,12 @@ jobs:
           VERSION_CODE: ${{ env.VERSION_CODE }}
           RELEASE_TAG: teacher-v${{ env.VERSION_NAME }}
           APK_NAME: mwiseco-teachers-v${{ env.VERSION_NAME }}.apk
+          PATCH_NAME: ${{ env.PATCH_NAME }}
+          PATCH_SHA256: ${{ env.PATCH_SHA256 }}
+          PATCH_SIZE: ${{ env.PATCH_SIZE }}
+          OLD_APK_SHA256: ${{ env.OLD_APK_SHA256 }}
+          TARGET_APK_SHA256: ${{ env.TARGET_APK_SHA256 }}
+          TARGET_APK_SIZE: ${{ env.TARGET_APK_SIZE }}
         run: |
           set -euo pipefail
           test -n "$RELEASES_TOKEN" || { echo "Missing MWISECO_RELEASES_TOKEN secret"; exit 1; }
@@ -140,7 +203,7 @@ jobs:
           CURRENT=$(curl -fsS "${HEADERS[@]}" "$API")
           SHA=$(echo "$CURRENT" | jq -r .sha)
           CONTENT=$(echo "$CURRENT" | jq -r .content | base64 -d)
-          UPDATED=$(echo "$CONTENT" | jq --arg v "$VERSION_NAME" --argjson c "$VERSION_CODE" --arg tag "$RELEASE_TAG" --arg apk "https://github.com/peramihomartin288-png/mwiseco-releases/releases/download/$RELEASE_TAG/$APK_NAME" --arg notes "https://github.com/peramihomartin288-png/mwiseco-releases/releases/tag/$RELEASE_TAG" '.apps.teacher.latest_version=$v | .apps.teacher.version_code=$c | .apps.teacher.release_tag=$tag | .apps.teacher.apk_url=$apk | .apps.teacher.release_notes_url=$notes')
+          UPDATED=$(echo "$CONTENT" | jq --arg v "$VERSION_NAME" --argjson c "$VERSION_CODE" --arg tag "$RELEASE_TAG" --arg apk "https://github.com/peramihomartin288-png/mwiseco-releases/releases/download/$RELEASE_TAG/$APK_NAME" --arg notes "https://github.com/peramihomartin288-png/mwiseco-releases/releases/tag/$RELEASE_TAG" --arg patch_name "$PATCH_NAME" --arg patch_sha "$PATCH_SHA256" --arg patch_size "$PATCH_SIZE" --arg old_sha "$OLD_APK_SHA256" --arg target_sha "$TARGET_APK_SHA256" --arg target_size "$TARGET_APK_SIZE" '.apps.teacher.latest_version=$v | .apps.teacher.version_code=$c | .apps.teacher.release_tag=$tag | .apps.teacher.apk_url=$apk | .apps.teacher.release_notes_url=$notes | (if $patch_name != "" and $patch_sha != "" and $old_sha != "" then .apps.teacher.patch={from_version_code:null,old_apk_sha256:$old_sha,patch_url:("https://github.com/peramihomartin288-png/mwiseco-releases/releases/download/"+$tag+"/"+$patch_name),patch_sha256:$patch_sha,patch_size:($patch_size|tonumber),target_apk_sha256:$target_sha,target_apk_size:($target_size|tonumber)} else del(.apps.teacher.patch) end)')
           ENCODED=$(printf '%s' "$UPDATED" | base64 -w 0)
           jq -n --arg message "Update Teacher app release manifest to $VERSION_NAME" --arg content "$ENCODED" --arg sha "$SHA" '{message:$message,content:$content,sha:$sha,branch:"main"}' > "$RUNNER_TEMP/manifest-payload.json"
           curl -fsS -X PUT "${HEADERS[@]}" -H "Content-Type: application/json" --data-binary @"$RUNNER_TEMP/manifest-payload.json" "$API"
