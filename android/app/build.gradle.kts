@@ -73,6 +73,7 @@ android.sourceSets.getByName("main").res.srcDir(originalLogoResDir)
 tasks.named("preBuild").configure { dependsOn(generateOriginalMwisecoLogo) }
 
 dependencies {
+    implementation(files("libs/smartappupdates-2.0.0.aar"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
