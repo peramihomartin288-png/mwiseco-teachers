@@ -141,7 +141,7 @@ async function handleLogin(body: Record<string, unknown>, req: Request): Promise
   }
 
   const profileQuery = new URLSearchParams({
-    select: "id,full_name,role,subject,bio,image_url",
+    select: "id,full_name,role,subject,forms,bio,image_url",
     id: "eq." + matches[0],
     limit: "1",
   })
@@ -584,7 +584,7 @@ async function handleListSubjectApprovals(profileId: string): Promise<Response> 
     return { ...item, student: student ?? null, subject: subject ?? null, form: form?.name ?? null }
   }
   const eligiblePending = pending.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form, x.student.cohort_start_year))
-  const eligibleHistory = history.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form))
+  const eligibleHistory = history.map(enrich).filter(x => x.student && x.subject && x.form && reviewerCanReview(reviewer, x.subject.name, x.form, x.student.cohort_start_year))
   return json({
     pending: eligiblePending,
     history: eligibleHistory,
