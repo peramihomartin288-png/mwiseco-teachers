@@ -467,6 +467,39 @@ async function handleAddSubjectStudent(body: Record<string, unknown>, profileId:
   return json({ ok: true, alreadyAdded: false });
 }
 
+
+async function handleRemoveSubjectStudent(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const subjectId = String(body.subjectId ?? "");
+  const studentId = String(body.studentId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(subjectId) || !/^[0-9a-f-]{36}$/i.test(studentId)) {
+    return json({ error: "Chagua somo na mwanafunzi sahihi." }, 400);
+  }
+  const context = await teacherSubjectContext(profileId);
+  const subject = context.subjects.find((s: any) => String(s.id) === subjectId);
+  if (!subject) return json({ error: "Huna ruhusa ya kusimamia somo hili." }, 403);
+  if (REQUIRED_SUBJECT_KEYS.has(normalizeTeacherSubject(subject.name))) {
+    return json({ error: "Huwezi kuondoa mwanafunzi kwenye somo la lazima." }, 409);
+  }
+  const formIds = context.forms.map((f: any) => String(f.id));
+  const student = (await rows("students?select=id,form_id,academic_year,is_active&id=eq." + encodeURIComponent(studentId) + "&limit=1"))[0];
+  if (!student || student.is_active !== true || !formIds.includes(String(student.form_id))) {
+    return json({ error: "Mwanafunzi hayupo kwenye vidato ulivyopangiwa au si hai." }, 403);
+  }
+  const enrollment = (await rows("student_subjects?select=id,approval_status&student_id=eq." + encodeURIComponent(studentId) +
+    "&subject_id=eq." + encodeURIComponent(subjectId) + "&academic_year=eq." + encodeURIComponent(String(student.academic_year)) + "&limit=1"))[0];
+  if (!enrollment || enrollment.approval_status !== "approved") {
+    return json({ error: "Mwanafunzi huyu hajaidhinishwa kwenye somo hili au tayari ameondolewa." }, 404);
+  }
+  // Preserve the enrollment record for audit/re-addition; rejected rows are excluded from the active roster.
+  await write(
+    "student_subjects?id=eq." + encodeURIComponent(enrollment.id) + "&approval_status=eq.approved",
+    "PATCH",
+    { approval_status: "rejected", approval_note: "Usajili wa somo umeondolewa na mwalimu anayehusika." },
+    "return=minimal",
+  );
+  return json({ ok: true });
+}
+
 function normalizeApprovalValue(value: unknown): string {
   return String(value ?? "").trim().toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ")
 }
@@ -859,6 +892,7 @@ Deno.serve(async (req: Request) => {
     if (action === "dashboard") return await handleDashboard(session.profileId)
     if (action === "subject_roster") return await handleSubjectRoster(session.profileId)
     if (action === "add_subject_student") return await handleAddSubjectStudent(body, session.profileId)
+    if (action === "remove_subject_student") return await handleRemoveSubjectStudent(body, session.profileId)
     if (action === "list_subject_approvals") return await handleListSubjectApprovals(session.profileId)
     if (action === "review_student_subject") return await handleReviewStudentSubject(body, session.profileId)
     if (action === "staff_messages") return await handleStaffMessages(session.profileId)
