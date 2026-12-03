@@ -947,7 +947,7 @@ async function handleUpdateProfile(body: Record<string, unknown>, profileId: str
 async function handleChangePin(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const currentPin = typeof body.currentPin === "string" ? body.currentPin : "";
   const newPin = typeof body.newPin === "string" ? body.newPin : "";
-  if (!/^\\d{4}$/.test(currentPin) || !/^\\d{4}$/.test(newPin)) return json({ error: "PIN lazima iwe na tarakimu nne." }, 400);
+  if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) return json({ error: "PIN lazima iwe na tarakimu nne." }, 400);
   if (currentPin === newPin) return json({ error: "PIN mpya lazima iwe tofauti na ya sasa." }, 400);
   const own = await rows("teacher_credentials?select=profile_id,pin_salt,pin_hash,iterations&profile_id=eq." + encodeURIComponent(profileId) + "&is_active=eq.true");
   if (own.length !== 1) return json({ error: "Akaunti haina PIN moja hai inayotambulika. Wasiliana na Secretary." }, 409);
