@@ -8,6 +8,7 @@ const SESSION_KEY = 'mwiseco_teacher_session'
 export default function Layout({ teacher, token, onLogout }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [currentTeacher, setCurrentTeacher] = useState(teacher)
+  const [avatarImageFailed, setAvatarImageFailed] = useState(false)
   const [data, setData] = useState({ requests: [], notifications: [] })
   const [loading, setLoading] = useState(true)
 
@@ -25,6 +26,10 @@ export default function Layout({ teacher, token, onLogout }) {
   useEffect(() => {
     if (teacher) setCurrentTeacher(teacher)
   }, [teacher])
+
+  useEffect(() => {
+    setAvatarImageFailed(false)
+  }, [currentTeacher?.image_url])
 
   useEffect(() => { refresh() }, [refresh])
 
@@ -70,17 +75,14 @@ export default function Layout({ teacher, token, onLogout }) {
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>☰</button>
           <div className="topbar-right">
              <div className="avatar" key={currentTeacher?.image_url || currentTeacher?.id || "teacher-avatar"}>
-               {currentTeacher?.image_url ? (
-                 <img
-                   src={currentTeacher.image_url}
-                   alt={currentTeacher?.full_name || "Picha ya mwalimu"}
-                   onError={(e) => {
-                     console.error("Navbar profile image failed to load:", currentTeacher.image_url)
-                     e.currentTarget.style.display = "none"
-                   }}
-                   style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", borderRadius: "50%" }}
-                 />
-               ) : (currentTeacher?.full_name?.charAt(0) || "M")}
+               {currentTeacher?.image_url && !avatarImageFailed
+                 ? <img
+                     src={currentTeacher.image_url}
+                     alt={currentTeacher?.full_name || "Picha ya mwalimu"}
+                     onError={() => setAvatarImageFailed(true)}
+                     style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block", borderRadius: "50%" }}
+                   />
+                 : (currentTeacher?.full_name?.charAt(0) || "M")}
              </div>
           </div>
         </header>
