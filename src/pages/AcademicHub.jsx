@@ -31,7 +31,10 @@ export default function AcademicHub() {
   const [memberId, setMemberId] = useState('')
   const [resourceForm, setResourceForm] = useState({ title: '', url: '', resourceType: 'link', description: '' })
   const [lessonForm, setLessonForm] = useState({ title: '', topic: '', objectives: '', content: '', lessonDate: '', durationMinutes: 40 })
-  const [assessmentForm, setAssessmentForm] = useState({ title: '', assessmentType: 'exam', instructions: '', dueAt: '', maxScore: 100 })
+  const [assessmentForm, setAssessmentForm] = useState({ title: '', assessmentType: 'exam', instructions: '', dueAt: '' })
+  const [assessmentQuestions, setAssessmentQuestions] = useState([
+    { questionText: '', questionType: 'multiple_choice', options: ['', '', '', ''], answerKey: '', marks: 1 },
+  ])
   const [noticeForm, setNoticeForm] = useState({ title: '', body: '', expiresAt: '' })
 
   const isAcademicLead = ['head academic teacher', 'mkuu wa shule'].includes(String(teacher?.role || '').trim().toLowerCase())
@@ -115,18 +118,53 @@ export default function AcademicHub() {
     }, 'Andalio la somo limehifadhiwa.')
   }
 
+  function updateAssessmentQuestion(index, changes) {
+    setAssessmentQuestions(current => current.map((question, i) => i === index ? { ...question, ...changes } : question))
+  }
+
+  function addAssessmentQuestion() {
+    setAssessmentQuestions(current => current.length >= 200 ? current : [
+      ...current,
+      { questionText: '', questionType: 'multiple_choice', options: ['', '', '', ''], answerKey: '', marks: 1 },
+    ])
+  }
+
+  function removeAssessmentQuestion(index) {
+    setAssessmentQuestions(current => current.length <= 1 ? current : current.filter((_, i) => i !== index))
+  }
+
+  const assessmentTotalMarks = assessmentQuestions.reduce((sum, question) => sum + (Number(question.marks) || 0), 0)
+
   function createAssessment(event) {
     event.preventDefault()
     if (!selectedGroup) return
+    const invalidIndex = assessmentQuestions.findIndex(question => {
+      const options = question.options.map(option => option.trim()).filter(Boolean)
+      if (!question.questionText.trim() || Number(question.marks) <= 0) return true
+      if (question.questionType === 'multiple_choice') return options.length < 2 || !options.includes(question.answerKey)
+      if (question.questionType === 'true_false') return !['Kweli', 'Si kweli'].includes(question.answerKey)
+      return false
+    })
+    if (invalidIndex >= 0) {
+      setError('Kagua swali ' + (invalidIndex + 1) + ': jaza swali, alama na jibu sahihi/chaguo zinazohitajika.')
+      return
+    }
     runAction(async () => {
       await teacherApi.createAcademicAssessment(token, {
         groupId: selectedGroup.id, title: assessmentForm.title, assessmentType: assessmentForm.assessmentType,
         instructions: assessmentForm.instructions,
         dueAt: assessmentForm.dueAt ? new Date(assessmentForm.dueAt).toISOString() : '',
-        maxScore: Number(assessmentForm.maxScore),
+        questions: assessmentQuestions.map(question => ({
+          questionText: question.questionText,
+          questionType: question.questionType,
+          options: question.questionType === 'true_false' ? ['Kweli', 'Si kweli'] : question.options.map(option => option.trim()).filter(Boolean),
+          answerKey: question.answerKey,
+          marks: Number(question.marks),
+        })),
       })
-      setAssessmentForm({ title: '', assessmentType: 'exam', instructions: '', dueAt: '', maxScore: 100 })
-    }, 'Tathmini imehifadhiwa.')
+      setAssessmentForm({ title: '', assessmentType: 'exam', instructions: '', dueAt: '' })
+      setAssessmentQuestions([{ questionText: '', questionType: 'multiple_choice', options: ['', '', '', ''], answerKey: '', marks: 1 }])
+    }, 'Tathmini pamoja na maswali yake imehifadhiwa.')
   }
 
   function createNotice(event) {
@@ -231,17 +269,38 @@ export default function AcademicHub() {
           </div>}
 
           {tab === 'assessments' && <div className="academic-grid">
-            <article className="panel academic-panel"><h2>Andaa mtihani au kazi</h2>
+            <article className="panel academic-panel"><h2>Unda mtihani wenye maswali</h2>
               {selectedGroup ? <form className="academic-form" onSubmit={createAssessment}>
-                <label>Jina<input required value={assessmentForm.title} onChange={event => setAssessmentForm({ ...assessmentForm, title: event.target.value })} /></label>
+                <label>Jina la mtihani/kazi<input required minLength={2} maxLength={160} value={assessmentForm.title} onChange={event => setAssessmentForm({ ...assessmentForm, title: event.target.value })} /></label>
                 <label>Aina<select value={assessmentForm.assessmentType} onChange={event => setAssessmentForm({ ...assessmentForm, assessmentType: event.target.value })}><option value="exam">Mtihani</option><option value="test">Jaribio</option><option value="quiz">Quiz</option><option value="assignment">Kazi ya nyumbani</option></select></label>
-                <label>Maelekezo<textarea rows={4} value={assessmentForm.instructions} onChange={event => setAssessmentForm({ ...assessmentForm, instructions: event.target.value })} /></label>
-                <div className="academic-two-fields"><label>Tarehe ya mwisho<input type="datetime-local" value={assessmentForm.dueAt} onChange={event => setAssessmentForm({ ...assessmentForm, dueAt: event.target.value })} /></label><label>Alama za juu<input type="number" min="1" max="10000" value={assessmentForm.maxScore} onChange={event => setAssessmentForm({ ...assessmentForm, maxScore: event.target.value })} /></label></div>
-                <button disabled={busy}>Hifadhi tathmini</button>
+                <label>Maelekezo<textarea rows={3} maxLength={6000} value={assessmentForm.instructions} onChange={event => setAssessmentForm({ ...assessmentForm, instructions: event.target.value })} /></label>
+                <label>Tarehe ya mwisho<input type="datetime-local" value={assessmentForm.dueAt} onChange={event => setAssessmentForm({ ...assessmentForm, dueAt: event.target.value })} /></label>
+                <div className="academic-question-heading"><h3>Maswali ({assessmentQuestions.length})</h3><strong>Jumla: {assessmentTotalMarks.toFixed(2)} alama</strong></div>
+                {assessmentQuestions.map((question, index) => <section className="academic-question-card" key={index}>
+                  <div className="academic-question-top"><strong>Swali {index + 1}</strong><button type="button" className="academic-remove-question" disabled={busy || assessmentQuestions.length <= 1} onClick={() => removeAssessmentQuestion(index)}>Ondoa</button></div>
+                  <label>Maandishi ya swali<textarea required minLength={2} maxLength={3000} rows={3} value={question.questionText} onChange={event => updateAssessmentQuestion(index, { questionText: event.target.value })} /></label>
+                  <div className="academic-two-fields">
+                    <label>Aina ya swali<select value={question.questionType} onChange={event => updateAssessmentQuestion(index, { questionType: event.target.value, options: ['', '', '', ''], answerKey: '' })}><option value="multiple_choice">Chagua jibu (MCQ)</option><option value="true_false">Kweli / Si kweli</option><option value="short_answer">Jibu fupi</option></select></label>
+                    <label>Alama<input type="number" min="0.5" max="1000" step="0.5" required value={question.marks} onChange={event => updateAssessmentQuestion(index, { marks: event.target.value })} /></label>
+                  </div>
+                  {question.questionType === 'multiple_choice' && <div className="academic-options"><strong>Chaguo za majibu</strong>
+                    {question.options.map((option, optionIndex) => <label key={optionIndex}>Chaguo {optionIndex + 1}<input value={option} maxLength={500} onChange={event => updateAssessmentQuestion(index, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value), ...(question.answerKey === option ? { answerKey: '' } : {}) })} /></label>)}
+                    <label>Jibu sahihi<select required value={question.answerKey} onChange={event => updateAssessmentQuestion(index, { answerKey: event.target.value })}><option value="">Chagua jibu sahihi</option>{question.options.filter(option => option.trim()).map((option, i) => <option key={i} value={option}>{option}</option>)}</select></label>
+                  </div>}
+                  {question.questionType === 'true_false' && <label>Jibu sahihi<select required value={question.answerKey} onChange={event => updateAssessmentQuestion(index, { answerKey: event.target.value })}><option value="">Chagua jibu</option><option value="Kweli">Kweli</option><option value="Si kweli">Si kweli</option></select></label>}
+                  {question.questionType === 'short_answer' && <label>Jibu elekezi (hiari)<input maxLength={3000} value={question.answerKey} onChange={event => updateAssessmentQuestion(index, { answerKey: event.target.value })} /></label>}
+                </section>)}
+                <button type="button" className="academic-add-question" disabled={busy || assessmentQuestions.length >= 200} onClick={addAssessmentQuestion}>+ Ongeza swali</button>
+                <button disabled={busy || assessmentTotalMarks <= 0}>Hifadhi mtihani ({assessmentTotalMarks.toFixed(2)} alama)</button>
               </form> : <p className="muted">Chagua kundi kwanza.</p>}
             </article>
-            <article className="panel academic-panel"><h2>Mitihani na kazi</h2>
-              {groupAssessments.length ? groupAssessments.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{item.assessment_type} · Mwisho: {dateLabel(item.due_at)} · Alama: {item.max_score}</small><p>{item.instructions || 'Hakuna maelekezo yaliyoongezwa.'}</p></div>) : <p className="muted">Hakuna tathmini zilizohifadhiwa.</p>}
+            <article className="panel academic-panel"><h2>Mitihani na kazi zilizohifadhiwa</h2>
+              {groupAssessments.length ? groupAssessments.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{item.assessment_type} · Mwisho: {dateLabel(item.due_at)} · Alama: {item.max_score} · Maswali: {item.questions?.length || 0}</small><p>{item.instructions || 'Hakuna maelekezo yaliyoongezwa.'}</p>
+                {item.questions?.map(question => <div className="academic-saved-question" key={question.id}><strong>{question.question_number}. {question.question_text}</strong><small>{question.marks} alama · {question.question_type === 'multiple_choice' ? 'Chagua jibu' : question.question_type === 'true_false' ? 'Kweli/Si kweli' : 'Jibu fupi'}</small>
+                  {question.options?.length > 0 && <ul>{question.options.map((option, i) => <li key={i}>{option}{option === question.answer_key ? ' ✓' : ''}</li>)}</ul>}
+                  {question.question_type === 'short_answer' && question.answer_key && <p>Jibu elekezi: {question.answer_key}</p>}
+                </div>)}
+              </div>) : <p className="muted">Hakuna tathmini zilizohifadhiwa.</p>}
             </article>
           </div>}
 
