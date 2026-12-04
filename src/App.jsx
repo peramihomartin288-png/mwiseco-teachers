@@ -148,7 +148,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<ProtectedRoute session={session} />}>
-          <Route path="/" element={<Welcome teacher={session.teacher} />} />
+          <Route path="/" element={<Welcome teacher={session.teacher} token={session.token} />} />
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/maombi" element={<Requests />} />
