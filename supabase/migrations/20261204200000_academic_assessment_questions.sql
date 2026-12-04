@@ -31,8 +31,10 @@ declare
   v_index integer := 0;
   v_total numeric(8,2) := 0;
 begin
-  if jsonb_typeof(p_questions) <> 'array' or jsonb_array_length(p_questions) < 1
-     or jsonb_array_length(p_questions) > 200 then
+  if jsonb_typeof(p_questions) is distinct from 'array' then
+    raise exception 'Assessment questions must be a JSON array';
+  end if;
+  if jsonb_array_length(p_questions) < 1 or jsonb_array_length(p_questions) > 200 then
     raise exception 'Assessment must contain between 1 and 200 questions';
   end if;
 
@@ -41,20 +43,22 @@ begin
     v_index := v_index + 1;
     if length(trim(coalesce(v_question->>'question_text',''))) < 2
        or length(coalesce(v_question->>'question_text','')) > 3000
-       or (v_question->>'question_type') not in ('multiple_choice','short_answer','true_false')
+       or coalesce(v_question->>'question_type','') not in ('multiple_choice','short_answer','true_false')
        or coalesce((v_question->>'marks')::numeric,0) <= 0
        or coalesce((v_question->>'marks')::numeric,0) > 1000 then
       raise exception 'Invalid question at position %', v_index;
     end if;
     if v_question->>'question_type' = 'multiple_choice' then
-      if jsonb_typeof(v_question->'options') <> 'array'
-         or jsonb_array_length(v_question->'options') < 2
+      if jsonb_typeof(v_question->'options') is distinct from 'array' then
+        raise exception 'Multiple choice question % options must be an array', v_index;
+      end if;
+      if jsonb_array_length(v_question->'options') < 2
          or jsonb_array_length(v_question->'options') > 6
          or not ((v_question->'options') @> jsonb_build_array(to_jsonb(v_question->>'answer_key'))) then
         raise exception 'Multiple choice question % needs 2-6 options and a valid answer', v_index;
       end if;
     elsif v_question->>'question_type' = 'true_false' then
-      if v_question->>'answer_key' not in ('Kweli','Si kweli') then
+      if coalesce(v_question->>'answer_key','') not in ('Kweli','Si kweli') then
         raise exception 'True/false question % needs a valid answer', v_index;
       end if;
     end if;
