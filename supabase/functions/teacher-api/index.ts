@@ -314,6 +314,226 @@ async function handlePushUnsubscribe(body: Record<string, unknown>, profileId: s
   return json({ ok: true })
 }
 
+async function requireChatMembership(conversationId: string, profileId: string): Promise<any | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return null;
+  const members = await rows(
+    "chat_participants?select=conversation_id,profile_id,participant_role,last_read_at&conversation_id=eq." +
+    encodeURIComponent(conversationId) + "&profile_id=eq." + encodeURIComponent(profileId) + "&limit=1",
+  );
+  return members[0] ?? null;
+}
+
+async function activeTeacherIds(profileIds: string[]): Promise<string[]> {
+  const unique = [...new Set(profileIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+  if (!unique.length) return [];
+  const credentials = await rows(
+    "teacher_credentials?select=profile_id&is_active=eq.true&profile_id=" + inFilter(unique),
+  );
+  return [...new Set(credentials.map((item) => String(item.profile_id)))];
+}
+
+async function handleChatPeople(profileId: string): Promise<Response> {
+  const credentials = await rows("teacher_credentials?select=profile_id&is_active=eq.true&order=created_at.asc&limit=500");
+  const ids = [...new Set(credentials.map((item) => String(item.profile_id)).filter((id) => id !== profileId))];
+  if (!ids.length) return json({ people: [] });
+  const people = await rows(
+    "profiles?select=id,full_name,role,subject,image_url& id=in." + inFilter(ids).slice(3) + "&order=full_name.asc",
+  );
+  return json({ people });
+}
+
+async function handleChatList(profileId: string): Promise<Response> {
+  const memberships = await rows(
+    "chat_participants?select=conversation_id,participant_role,last_read_at&profile_id=eq." +
+    encodeURIComponent(profileId) + "&limit=200",
+  );
+  const ids = [...new Set(memberships.map((item) => String(item.conversation_id)))];
+  if (!ids.length) return json({ conversations: [] });
+  const [conversations, participants, messages] = await Promise.all([
+    rows("chat_conversations?select=id,conversation_type,title,description,created_by,created_at,last_message_at&id=" +
+      inFilter(ids) + "&order=last_message_at.desc&limit=200"),
+    rows("chat_participants?select=conversation_id,profile_id,participant_role&conversation_id=" + inFilter(ids) + "&limit=2000"),
+    rows("chat_messages?select=id,conversation_id,sender_profile_id,body,created_at,deleted_at&conversation_id=" +
+      inFilter(ids) + "&order=created_at.desc&limit=1000"),
+  ]);
+  const profileIds = [...new Set(participants.map((item) => String(item.profile_id)).filter((id) => id !== profileId))];
+  const profiles = profileIds.length
+    ? await rows("profiles?select=id,full_name,role,subject,image_url&id=" + inFilter(profileIds))
+    : [];
+  const memberByConversation = new Map<string, any[]>();
+  for (const participant of participants) {
+    const key = String(participant.conversation_id);
+    memberByConversation.set(key, [...(memberByConversation.get(key) ?? []), participant]);
+  }
+  const messageByConversation = new Map<string, any>();
+  for (const message of messages) {
+    const key = String(message.conversation_id);
+    if (!messageByConversation.has(key)) messageByConversation.set(key, message);
+  }
+  const membershipById = new Map(memberships.map((item) => [String(item.conversation_id), item]));
+  const conversationsResult = conversations.map((conversation) => {
+    const members = memberByConversation.get(String(conversation.id)) ?? [];
+    const others = members.filter((item) => String(item.profile_id) !== profileId);
+    const lastMessage = messageByConversation.get(String(conversation.id)) ?? null;
+    const lastReadAt = membershipById.get(String(conversation.id))?.last_read_at;
+    const unreadCount = messages.filter((message) =>
+      String(message.conversation_id) === String(conversation.id) &&
+      String(message.sender_profile_id) !== profileId &&
+      (!lastReadAt || Date.parse(message.created_at) > Date.parse(lastReadAt))
+    ).length;
+    const person = conversation.conversation_type === "direct"
+      ? profiles.find((item) => String(item.id) === String(others[0]?.profile_id)) ?? null
+      : null;
+    return {
+      ...conversation,
+      display_title: conversation.conversation_type === "group"
+        ? conversation.title
+        : String(person?.full_name ?? "Mwalimu"),
+      display_image: person?.image_url ?? null,
+      other_person: person,
+      participant_count: members.length,
+      last_message: lastMessage ? { ...lastMessage, body: lastMessage.deleted_at ? "Ujumbe umefutwa" : lastMessage.body } : null,
+      unread_count: unreadCount,
+      my_role: membershipById.get(String(conversation.id))?.participant_role ?? "member",
+    };
+  });
+  return json({ conversations: conversationsResult });
+}
+
+async function handleCreateDirectChat(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const targetId = String(body.profileId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(targetId) || targetId === profileId) {
+    return json({ error: "Chagua mwalimu mwingine sahihi." }, 400);
+  }
+  const validIds = await activeTeacherIds([profileId, targetId]);
+  if (validIds.length !== 2) return json({ error: "Mwalimu huyo hana akaunti hai ya MWISECO." }, 404);
+  const directKey = [profileId, targetId].sort().join(":");
+  const inserted = await write(
+    "chat_conversations?on_conflict=direct_key",
+    "POST",
+    { conversation_type: "direct", direct_key: directKey, created_by: profileId },
+    "resolution=merge-duplicates,return=representation",
+  );
+  const conversation = Array.isArray(inserted) ? inserted[0] : inserted;
+  if (!conversation?.id) throw new Error("Chat haikuweza kuanzishwa.");
+  await write(
+    "chat_participants?on_conflict=conversation_id,profile_id",
+    "POST",
+    [
+      { conversation_id: conversation.id, profile_id: profileId, participant_role: "member" },
+      { conversation_id: conversation.id, profile_id: targetId, participant_role: "member" },
+    ],
+    "resolution=merge-duplicates,return=minimal",
+  );
+  return json({ conversationId: conversation.id });
+}
+
+async function handleCreateChatGroup(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const title = String(body.title ?? "").trim();
+  const description = String(body.description ?? "").trim().slice(0, 500);
+  const requested = Array.isArray(body.memberIds) ? body.memberIds.map(String) : [];
+  const memberIds = [...new Set([profileId, ...requested])];
+  if (title.length < 2 || title.length > 80) return json({ error: "Jina la kundi liwe na herufi 2 hadi 80." }, 400);
+  if (memberIds.length < 2 || memberIds.length > 100) return json({ error: "Kundi liwe na walimu 2 hadi 100." }, 400);
+  const validIds = await activeTeacherIds(memberIds);
+  if (validIds.length !== memberIds.length) return json({ error: "Baadhi ya wanachama hawana akaunti hai za walimu." }, 400);
+  const inserted = await write(
+    "chat_conversations",
+    "POST",
+    { conversation_type: "group", title, description: description || null, created_by: profileId },
+    "return=representation",
+  );
+  const conversation = Array.isArray(inserted) ? inserted[0] : inserted;
+  if (!conversation?.id) throw new Error("Kundi halikuweza kuundwa.");
+  await write(
+    "chat_participants",
+    "POST",
+    memberIds.map((id) => ({
+      conversation_id: conversation.id,
+      profile_id: id,
+      participant_role: id === profileId ? "admin" : "member",
+    })),
+    "return=minimal",
+  );
+  return json({ conversationId: conversation.id });
+}
+
+async function handleChatMessages(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  const membership = await requireChatMembership(conversationId, profileId);
+  if (!membership) return json({ error: "Huna ruhusa ya kufungua mazungumzo haya." }, 403);
+  const limit = Math.min(100, Math.max(1, Number(body.limit) || 50));
+  const before = String(body.before ?? "");
+  const beforeFilter = before && !Number.isNaN(Date.parse(before))
+    ? "&created_at=lt." + encodeURIComponent(before)
+    : "";
+  const messages = await rows(
+    "chat_messages?select=id,conversation_id,sender_profile_id,body,reply_to_id,created_at,edited_at,deleted_at&conversation_id=eq." +
+    encodeURIComponent(conversationId) + beforeFilter + "&order=created_at.desc&limit=" + limit,
+  );
+  return json({ messages: messages.reverse().map((message) => ({
+    ...message,
+    body: message.deleted_at ? "Ujumbe umefutwa" : message.body,
+  })) });
+}
+
+async function handleSendChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  const message = String(body.message ?? "").trim();
+  if (!message || message.length > 4000) return json({ error: "Ujumbe lazima uwe na herufi 1 hadi 4000." }, 400);
+  const membership = await requireChatMembership(conversationId, profileId);
+  if (!membership) return json({ error: "Huna ruhusa ya kutuma ujumbe kwenye mazungumzo haya." }, 403);
+  const replyToId = body.replyToId ? String(body.replyToId) : null;
+  if (replyToId) {
+    const parent = await rows("chat_messages?select=id& id=eq." + encodeURIComponent(replyToId) +
+      "&conversation_id=eq." + encodeURIComponent(conversationId) + "&limit=1");
+    if (!parent.length) return json({ error: "Ujumbe unaojibiwa haupatikani kwenye mazungumzo haya." }, 400);
+  }
+  const inserted = await write(
+    "chat_messages",
+    "POST",
+    { conversation_id: conversationId, sender_profile_id: profileId, body: message, reply_to_id: replyToId },
+    "return=representation",
+  );
+  const saved = Array.isArray(inserted) ? inserted[0] : inserted;
+  const recipients = await rows(
+    "chat_participants?select=profile_id&conversation_id=eq." + encodeURIComponent(conversationId) +
+    "&profile_id=neq." + encodeURIComponent(profileId),
+  );
+  const sender = (await rows("profiles?select=full_name&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
+  await Promise.allSettled(recipients.map(async (recipient) => {
+    const recipientId = String(recipient.profile_id);
+    await write("staff_notifications", "POST", {
+      recipient_type: "teacher",
+      recipient_profile_id: recipientId,
+      title: "Ujumbe mpya wa chat",
+      message: String(sender?.full_name ?? "Mwalimu") + ": " + message.slice(0, 160),
+      event_type: "chat_message",
+      payload: { conversationId, messageId: saved?.id },
+    });
+    await sendPush("teacher", {
+      title: String(sender?.full_name ?? "Mwalimu"),
+      body: message.slice(0, 160),
+      url: "/chat",
+      tag: "chat-" + conversationId,
+    }, recipientId);
+  }));
+  return json({ message: saved });
+}
+
+async function handleMarkChatRead(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  const membership = await requireChatMembership(conversationId, profileId);
+  if (!membership) return json({ error: "Huna ruhusa ya kusasisha mazungumzo haya." }, 403);
+  await write(
+    "chat_participants?conversation_id=eq." + encodeURIComponent(conversationId) +
+    "&profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { last_read_at: new Date().toISOString() },
+  );
+  return json({ ok: true });
+}
+
 async function handleDashboard(profileId: string): Promise<Response> {
   const profileQuery = new URLSearchParams({
     select: "id,full_name,role,subject,bio,image_url",
@@ -999,6 +1219,13 @@ Deno.serve(async (req: Request) => {
     if (action === "remove_subject_student") return await handleRemoveSubjectStudent(body, session.profileId)
     if (action === "list_subject_approvals") return await handleListSubjectApprovals(session.profileId)
     if (action === "review_student_subject") return await handleReviewStudentSubject(body, session.profileId)
+    if (action === "chat_people") return await handleChatPeople(session.profileId)
+    if (action === "chat_list") return await handleChatList(session.profileId)
+    if (action === "create_direct_chat") return await handleCreateDirectChat(body, session.profileId)
+    if (action === "create_chat_group") return await handleCreateChatGroup(body, session.profileId)
+    if (action === "chat_messages") return await handleChatMessages(body, session.profileId)
+    if (action === "send_chat_message") return await handleSendChatMessage(body, session.profileId)
+    if (action === "mark_chat_read") return await handleMarkChatRead(body, session.profileId)
     if (action === "staff_messages") return await handleStaffMessages(session.profileId)
     if (action === "send_staff_message") return await handleSendStaffMessage(body, session.profileId)
     if (action === "read_staff_message") return await handleReadStaffMessage(body, session.profileId)
