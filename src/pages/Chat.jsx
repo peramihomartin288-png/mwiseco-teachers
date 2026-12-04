@@ -109,6 +109,15 @@ export default function Chat() {
     [person.full_name, person.subject, person.role].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [people, search])
 
+  const renderConversationRow = item => <button key={item.id} className={`chat-conversation-row ${selected?.id === item.id ? 'selected' : ''}`} onClick={() => { setSelected(item); setShowPeople(false); setShowGroup(false) }}>
+    <Avatar name={item.display_title} image={item.display_image} />
+    <span className="chat-conversation-copy">
+      <span className="chat-row-title"><strong>{item.display_title}</strong><time>{timeLabel(item.last_message?.created_at || item.last_message_at)}</time></span>
+      <span className="chat-row-preview">{item.last_message?.body || (item.conversation_type === 'group' ? 'Kundi limeundwa' : 'Anza mazungumzo')}</span>
+    </span>
+    {item.unread_count > 0 && <span className="chat-unread">{item.unread_count > 99 ? '99+' : item.unread_count}</span>}
+  </button>
+
   async function hideSelectedChat() {
     if (!selected?.id) return
     const restore = Boolean(selected.hidden_at)
@@ -332,15 +341,14 @@ export default function Chat() {
           </button>)}
           {!filteredPeople.length && <div className="chat-empty-small">Hakuna mwalimu aliyepatikana.</div>}
         </div> : <div className="chat-conversation-list">
-          {loading ? <div className="chat-empty-small">Inapakia mazungumzo…</div> : filteredConversations.map(item => <button key={item.id} className={`chat-conversation-row ${selected?.id === item.id ? 'selected' : ''}`} onClick={() => { setSelected(item); setShowPeople(false); setShowGroup(false) }}>
-            <Avatar name={item.display_title} image={item.display_image} />
-            <span className="chat-conversation-copy">
-              <span className="chat-row-title"><strong>{item.display_title}</strong><time>{timeLabel(item.last_message?.created_at || item.last_message_at)}</time></span>
-              <span className="chat-row-preview">{item.last_message?.body || (item.conversation_type === 'group' ? 'Kundi limeundwa' : 'Anza mazungumzo')}</span>
-            </span>
-            {item.unread_count > 0 && <span className="chat-unread">{item.unread_count > 99 ? '99+' : item.unread_count}</span>}
-          </button>)}
-          {!loading && !filteredConversations.length && <div className="chat-empty-small">Bado hakuna mazungumzo. Anzisha chat mpya na mwalimu mwenzako.</div>}
+          {loading ? <div className="chat-empty-small">Inapakia mazungumzo…</div> : <>
+            {filteredConversations.filter(item => item.group_scope === 'all').map(renderConversationRow)}
+            {filteredConversations.some(item => item.group_scope === 'subject') && <div className="chat-list-label">MAGROUP YA MASOMO</div>}
+            {filteredConversations.filter(item => item.group_scope === 'subject').map(renderConversationRow)}
+            {filteredConversations.some(item => !item.group_scope) && <div className="chat-list-label">MAZUNGUMZO BINAFSI NA MAKUNDI MENGINE</div>}
+            {filteredConversations.filter(item => !item.group_scope).map(renderConversationRow)}
+          </>}
+          {!loading && !filteredConversations.length && <div className="chat-empty-small">{showHidden ? 'Hakuna chat zilizofichwa.' : 'Bado hakuna mazungumzo. Anzisha chat mpya na mwalimu mwenzako.'}</div>}
         </div>}
       </aside>
 
