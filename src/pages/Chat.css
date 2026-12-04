@@ -111,3 +111,17 @@
   cursor: pointer;
 }
 .chat-hide-button:disabled { opacity: .55; cursor: wait; }
+
+
+.chat-system-message {
+  align-self: center;
+  max-width: min(88%, 520px);
+  margin: 8px auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--surface-muted, rgba(100, 116, 139, .12));
+  color: var(--muted, #64748b);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
