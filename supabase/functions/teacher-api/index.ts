@@ -1397,6 +1397,150 @@ async function handleChangePin(body: Record<string, unknown>, profileId: string)
   return json({ ok: true });
 }
 
+
+async function academicGroupMember(groupId: string, profileId: string): Promise<any | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(groupId)) return null;
+  const found = await rows("academic_group_members?select=group_id,profile_id,member_role&group_id=eq." +
+    encodeURIComponent(groupId) + "&profile_id=eq." + encodeURIComponent(profileId) + "&limit=1");
+  return found[0] ?? null;
+}
+
+async function handleAcademicHub(profileId: string): Promise<Response> {
+  const memberships = await rows("academic_group_members?select=group_id,member_role&profile_id=eq." +
+    encodeURIComponent(profileId) + "&limit=200");
+  const groupIds = [...new Set(memberships.map((item) => String(item.group_id)))];
+  const [subjects, notices] = await Promise.all([
+    rows("subjects?select=id,name&order=name.asc&limit=500"),
+    rows("academic_notices?select=id,title,body,published_at,expires_at,created_by&order=published_at.desc&limit=100"),
+  ]);
+  if (!groupIds.length) return json({ subjects, groups: [], resources: [], lessonPlans: [], assessments: [], notices });
+  const [groups, members, resources, lessonPlans, assessments] = await Promise.all([
+    rows("academic_subject_groups?select=id,subject_id,title,description,created_by,created_at&id=" + inFilter(groupIds) + "&order=updated_at.desc&limit=200"),
+    rows("academic_group_members?select=group_id,profile_id,member_role&group_id=" + inFilter(groupIds) + "&limit=2000"),
+    rows("academic_resources?select=id,group_id,uploaded_by,title,description,resource_type,resource_url,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
+    rows("academic_lesson_plans?select=id,group_id,created_by,title,topic,objectives,content,lesson_date,duration_minutes,status,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
+    rows("academic_assessments?select=id,group_id,created_by,title,assessment_type,instructions,due_at,max_score,status,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
+  ]);
+  const profileIds = [...new Set(members.map((item) => String(item.profile_id)))];
+  const profiles = profileIds.length
+    ? await rows("profiles?select=id,full_name,role,subject,image_url&id=" + inFilter(profileIds))
+    : [];
+  const groupRows = groups.map((group) => ({
+    ...group,
+    subject_name: subjects.find((subject) => String(subject.id) === String(group.subject_id))?.name ?? "Somo",
+    members: members.filter((member) => String(member.group_id) === String(group.id)).map((member) => ({
+      ...member,
+      full_name: profiles.find((person) => String(person.id) === String(member.profile_id))?.full_name ?? "Mwalimu",
+    })),
+  }));
+  return json({ subjects, groups: groupRows, resources, lessonPlans, assessments, notices });
+}
+
+async function handleCreateAcademicGroup(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const subjectId = String(body.subjectId ?? "");
+  const title = String(body.title ?? "").trim();
+  const description = String(body.description ?? "").trim().slice(0, 1000);
+  if (!/^[0-9a-f-]{36}$/i.test(subjectId) || title.length < 2 || title.length > 100) {
+    return json({ error: "Jina la kundi au somo si sahihi." }, 400);
+  }
+  const subject = (await rows("subjects?select=id&id=eq." + encodeURIComponent(subjectId) + "&limit=1"))[0];
+  if (!subject) return json({ error: "Somo halijatambuliwa." }, 404);
+  const created = await write("academic_subject_groups", "POST", {
+    subject_id: subjectId, title, description, created_by: profileId,
+  }, "return=representation");
+  const group = Array.isArray(created) ? created[0] : created;
+  if (!group?.id) throw new Error("Academic group creation failed");
+  await write("academic_group_members", "POST", {
+    group_id: group.id, profile_id: profileId, member_role: "admin",
+  });
+  return json({ group: { ...group, subject_name: String((await rows("subjects?select=name&id=eq." + encodeURIComponent(subjectId) + "&limit=1"))[0]?.name ?? "Somo"), members: [] } });
+}
+
+async function handleAddAcademicMember(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const groupId = String(body.groupId ?? "");
+  const targetId = String(body.profileId ?? "");
+  const actor = await academicGroupMember(groupId, profileId);
+  if (!actor || actor.member_role !== "admin") return json({ error: "Ni msimamizi wa kundi pekee anayeweza kuongeza mwalimu." }, 403);
+  if (!/^[0-9a-f-]{36}$/i.test(targetId)) return json({ error: "Akaunti ya mwalimu si sahihi." }, 400);
+  const active = await activeTeacherIds([targetId]);
+  if (!active.includes(targetId)) return json({ error: "Mwalimu huyu hana akaunti hai ya MWISECO." }, 404);
+  await write("academic_group_members?on_conflict=group_id,profile_id", "POST", {
+    group_id: groupId, profile_id: targetId, member_role: "member",
+  }, "resolution=merge-duplicates,return=minimal");
+  return json({ ok: true });
+}
+
+async function handleCreateAcademicResource(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const groupId = String(body.groupId ?? "");
+  if (!await academicGroupMember(groupId, profileId)) return json({ error: "Huna ruhusa kwenye kundi hili." }, 403);
+  const title = String(body.title ?? "").trim();
+  const url = String(body.url ?? "").trim();
+  const description = String(body.description ?? "").trim().slice(0, 1000);
+  const type = String(body.resourceType ?? "link");
+  if (title.length < 2 || title.length > 160 || !/^https:\/\//i.test(url) || url.length > 2048 ||
+      !["link", "video", "document"].includes(type)) return json({ error: "Jina, aina au kiungo cha nyenzo si sahihi. Tumia kiungo salama cha HTTPS." }, 400);
+  const saved = await write("academic_resources", "POST", {
+    group_id: groupId, uploaded_by: profileId, title, description, resource_type: type, resource_url: url,
+  }, "return=representation");
+  return json({ resource: Array.isArray(saved) ? saved[0] : saved });
+}
+
+async function handleCreateLessonPlan(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const groupId = String(body.groupId ?? "");
+  if (!await academicGroupMember(groupId, profileId)) return json({ error: "Huna ruhusa kwenye kundi hili." }, 403);
+  const title = String(body.title ?? "").trim();
+  const topic = String(body.topic ?? "").trim().slice(0, 200);
+  const content = String(body.content ?? "").trim();
+  const objectives = Array.isArray(body.objectives) ? body.objectives.map(String).map((item) => item.trim()).filter(Boolean).slice(0, 12) : [];
+  const date = String(body.lessonDate ?? "").trim();
+  const duration = Number(body.durationMinutes ?? 40);
+  if (title.length < 2 || title.length > 160 || content.length < 2 || content.length > 12000 ||
+      !Number.isInteger(duration) || duration < 10 || duration > 240 ||
+      (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+    return json({ error: "Taarifa za andalio la somo si sahihi." }, 400);
+  }
+  const saved = await write("academic_lesson_plans", "POST", {
+    group_id: groupId, created_by: profileId, title, topic, objectives, content,
+    lesson_date: date || null, duration_minutes: duration, status: "published",
+  }, "return=representation");
+  return json({ lessonPlan: Array.isArray(saved) ? saved[0] : saved });
+}
+
+async function handleCreateAssessment(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const groupId = String(body.groupId ?? "");
+  if (!await academicGroupMember(groupId, profileId)) return json({ error: "Huna ruhusa kwenye kundi hili." }, 403);
+  const title = String(body.title ?? "").trim();
+  const type = String(body.assessmentType ?? "");
+  const instructions = String(body.instructions ?? "").trim().slice(0, 6000);
+  const dueAt = String(body.dueAt ?? "").trim();
+  const maxScore = Number(body.maxScore ?? 100);
+  if (title.length < 2 || title.length > 160 || !["quiz", "test", "exam", "assignment"].includes(type) ||
+      !Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 10000 ||
+      (dueAt && !Number.isFinite(Date.parse(dueAt)))) return json({ error: "Taarifa za tathmini si sahihi." }, 400);
+  const saved = await write("academic_assessments", "POST", {
+    group_id: groupId, created_by: profileId, title, assessment_type: type,
+    instructions, due_at: dueAt || null, max_score: maxScore, status: "published",
+  }, "return=representation");
+  return json({ assessment: Array.isArray(saved) ? saved[0] : saved });
+}
+
+async function handleCreateAcademicNotice(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const profile = (await rows("profiles?select=role&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
+  const role = String(profile?.role ?? "").trim().toLowerCase();
+  if (!["head academic teacher", "mkuu wa shule"].includes(role)) {
+    return json({ error: "Ubao wa matangazo ya shule unasimamiwa na Mkuu wa Shule au Head Academic Teacher." }, 403);
+  }
+  const title = String(body.title ?? "").trim();
+  const content = String(body.body ?? "").trim();
+  const expiresAt = String(body.expiresAt ?? "").trim();
+  if (title.length < 2 || title.length > 160 || content.length < 2 || content.length > 6000 ||
+      (expiresAt && !Number.isFinite(Date.parse(expiresAt)))) return json({ error: "Tangazo halijakamilika au tarehe si sahihi." }, 400);
+  const saved = await write("academic_notices", "POST", {
+    created_by: profileId, title, body: content, expires_at: expiresAt || null,
+  }, "return=representation");
+  return json({ notice: Array.isArray(saved) ? saved[0] : saved });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders })
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405)
@@ -1424,6 +1568,13 @@ Deno.serve(async (req: Request) => {
     if (action === "remove_subject_student") return await handleRemoveSubjectStudent(body, session.profileId)
     if (action === "list_subject_approvals") return await handleListSubjectApprovals(session.profileId)
     if (action === "review_student_subject") return await handleReviewStudentSubject(body, session.profileId)
+    if (action === "academic_hub") return await handleAcademicHub(session.profileId)
+    if (action === "create_academic_group") return await handleCreateAcademicGroup(body, session.profileId)
+    if (action === "add_academic_group_member") return await handleAddAcademicMember(body, session.profileId)
+    if (action === "create_academic_resource") return await handleCreateAcademicResource(body, session.profileId)
+    if (action === "create_lesson_plan") return await handleCreateLessonPlan(body, session.profileId)
+    if (action === "create_academic_assessment") return await handleCreateAssessment(body, session.profileId)
+    if (action === "create_academic_notice") return await handleCreateAcademicNotice(body, session.profileId)
     if (action === "chat_people") return await handleChatPeople(session.profileId)
     if (action === "chat_list") return await handleChatList(session.profileId)
     if (action === "create_direct_chat") return await handleCreateDirectChat(body, session.profileId)

@@ -10,6 +10,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
     { path: '/utendaji', label: 'Teacher Performance', icon: '📈' },
     { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
     { path: '/chat', label: 'Teachers Chat', icon: '💬' },
+    { path: '/academic-hub', label: 'Academic Hub', icon: '🎓' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
     { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
