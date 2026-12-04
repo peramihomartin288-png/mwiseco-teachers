@@ -4,7 +4,7 @@ import { teacherApi } from '../services/teacherApi.js'
 import './Welcome.css'
 
 function initials(name) {
-  return String(name || 'Mwalimu').trim().split(/\\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M'
+  return String(name || 'Mwalimu').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M'
 }
 
 function greeting() {
