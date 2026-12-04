@@ -72,3 +72,8 @@ alter table public.chat_messages enable row level security;
 
 -- Intentionally no client-facing policies: custom teacher PIN sessions are
 -- validated by the teacher-api Edge Function before any chat data is accessed.
+
+revoke all on table public.chat_conversations, public.chat_participants, public.chat_messages
+  from anon, authenticated;
+grant all on table public.chat_conversations, public.chat_participants, public.chat_messages
+  to service_role;
