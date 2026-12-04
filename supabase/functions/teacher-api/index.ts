@@ -1422,9 +1422,20 @@ async function handleAcademicHub(profileId: string): Promise<Response> {
     rows("academic_assessments?select=id,group_id,created_by,title,assessment_type,instructions,due_at,max_score,status,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
   ]);
   const assessmentIds = assessments.map((item) => String(item.id));
-  const assessmentQuestions = assessmentIds.length
-    ? await rows("academic_assessment_questions?select=id,assessment_id,question_number,question_text,question_type,options,answer_key,marks&assessment_id=" + inFilter(assessmentIds) + "&order=question_number.asc&limit=20000")
-    : [];
+  const assessmentQuestions: any[] = [];
+  // Keep each REST query small enough for URL/proxy limits, and page through
+  // every question so large assessment groups do not silently lose answer rows.
+  const assessmentIdChunkSize = 40;
+  const questionPageSize = 1000;
+  for (let i = 0; i < assessmentIds.length; i += assessmentIdChunkSize) {
+    const chunk = assessmentIds.slice(i, i + assessmentIdChunkSize);
+    const basePath = "academic_assessment_questions?select=id,assessment_id,question_number,question_text,question_type,options,answer_key,marks&assessment_id=" + inFilter(chunk) + "&order=assessment_id.asc,question_number.asc";
+    for (let offset = 0; ; offset += questionPageSize) {
+      const page = await rows(basePath + "&limit=" + questionPageSize + "&offset=" + offset);
+      assessmentQuestions.push(...page);
+      if (page.length < questionPageSize) break;
+    }
+  }
   for (const assessment of assessments) {
     assessment.questions = assessmentQuestions.filter((question) => String(question.assessment_id) === String(assessment.id));
   }
