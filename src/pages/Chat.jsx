@@ -228,7 +228,7 @@ export default function Chat() {
               const own = item.sender_profile_id === teacher?.id
               return <article key={item.id} className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
-                  {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">Mwalimu</strong>}
+                  {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">{item.sender_name || "Mwalimu"}</strong>}
                   <p>{item.body}</p>
                   <time>{timeLabel(item.created_at)}{item.edited_at ? ' • imehaririwa' : ''}</time>
                 </div>
