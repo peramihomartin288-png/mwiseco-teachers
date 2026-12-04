@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 import { useOutletContext, Link } from 'react-router-dom'
 import './Dashboard.css'
 
-function firstName(value) {
-  return String(value || 'Mwalimu').trim().split(/\s+/)[0]
+function initials(name) {
+  return String(name || 'M').trim().split(/\s+/).filter(Boolean).slice(0,2).map(part => part[0]).join('').toUpperCase()
 }
 
 export default function Dashboard() {
@@ -16,38 +16,40 @@ export default function Dashboard() {
   const enteredStudents = requests.reduce((sum, item) => sum + Number(item.progress?.students_entered || 0), 0)
   const completion = totalStudents ? Math.min(100, Math.round(enteredStudents / totalStudents * 100)) : 0
   const today = new Intl.DateTimeFormat('sw-TZ', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(new Date())
+  const subjectCount = String(teacher?.subject || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean).length
 
   return (
-    <section className="dashboard-workspace">
-      <header className="dashboard-heading">
-        <div><span className="dashboard-kicker">MWISECO · TEACHER WORKSPACE</span><h1>Dashibodi</h1><p>Muhtasari wa majukumu na mwenendo wa kazi zako.</p></div>
-        <div className="dashboard-date"><span>LEO</span><strong>{today}</strong></div>
+    <main className="pro-dashboard">
+      <header className="pro-dash-header">
+        <div className="pro-dash-title"><span className="pro-eyebrow">MWISECO TEACHER PORTAL</span><h1>Kituo cha kazi</h1><p>Fuatilia majukumu yako na maendeleo ya kitaaluma kwa muhtasari mmoja.</p></div>
+        <div className="pro-dash-user"><div className="pro-user-avatar">{initials(teacher?.full_name)}</div><div><strong>{teacher?.full_name || 'Mwalimu'}</strong><span>{teacher?.subject || 'Mwalimu'}</span></div></div>
       </header>
 
-      <section className="dashboard-command">
-        <div className="command-copy"><span className="command-overline">PERSONAL WORKSPACE</span><h2>Karibu kazini, {firstName(teacher?.full_name)}</h2><p>Hapa ndipo unapoweza kusimamia kazi, kufuatilia maendeleo na kuendelea na majukumu yako ya kila siku.</p><div className="command-actions"><Link to="/maombi" className="command-primary">Fungua kazi zangu <span>↗</span></Link><Link to="/chat" className="command-secondary">Teachers Chat</Link></div></div>
-        <div className="command-orbit" aria-hidden="true"><div className="orbit-ring"><span>MW</span></div><i /><b /></div>
+      <section className="pro-dash-banner">
+        <div className="pro-banner-copy"><span className="pro-banner-tag"><i /> MUHTASARI WA AKAUNTI</span><h2>Majukumu yako.<br/><em>Udhibiti wako.</em></h2><p>Sehemu moja ya kusimamia kazi ulizopangiwa, kuangalia maendeleo na kuwasiliana na walimu wenzako.</p><div className="pro-banner-actions"><Link to="/maombi" className="pro-btn-light">Angalia kazi zangu <span>↗</span></Link><Link to="/chat" className="pro-btn-ghost">Fungua Teachers Chat</Link></div></div>
+        <div className="pro-banner-side"><div className="pro-date-card"><span>TAREHE YA LEO</span><strong>{today}</strong></div><div className="pro-progress-orb" style={{'--progress':`${completion}%`}}><div><strong>{loading ? '—' : `${completion}%`}</strong><span>MAENDELEO</span></div></div><small className="pro-orb-caption">Ujazaji wa wanafunzi kwenye kazi zako</small></div>
+        <div className="pro-banner-decoration" />
       </section>
 
-      <div className="dashboard-section-title"><div><span>OVERVIEW</span><h2>Muhtasari wa utendaji</h2></div><small>Taarifa za akaunti yako</small></div>
-      <div className="dashboard-metrics">
-        <article className="metric-card"><div className="metric-top"><span className="metric-icon blue">▤</span><span className="metric-label">MAOMBI YOTE</span></div><strong>{loading ? '—' : requests.length}</strong><small>Jumla ya kazi ulizopangiwa</small></article>
-        <article className="metric-card"><div className="metric-top"><span className="metric-icon amber">◷</span><span className="metric-label">YANAYOENDELEA</span></div><strong>{loading ? '—' : activeRequests.length}</strong><small>Kazi zinazohitaji ufuatiliaji</small></article>
-        <article className="metric-card"><div className="metric-top"><span className="metric-icon green">✓</span><span className="metric-label">YALIYOKAMILIKA</span></div><strong>{loading ? '—' : completedRequests.length}</strong><small>Kazi zilizokamilishwa</small></article>
-        <article className="metric-card"><div className="metric-top"><span className="metric-icon violet">◎</span><span className="metric-label">MAENDELEO YA JUMLA</span></div><strong>{loading ? '—' : `${completion}%`}</strong><small>{enteredStudents} kati ya {totalStudents} wanafunzi</small></article>
-      </div>
+      <section className="pro-stats-section"><div className="pro-section-heading"><div><span>TAKWIMU ZAKO</span><h2>Muhtasari wa utendaji</h2></div><small>Husasisishwa kulingana na taarifa za akaunti yako</small></div>
+        <div className="pro-stats-grid">
+          <article className="pro-stat-card"><div className="pro-stat-top"><span className="pro-stat-icon icon-blue">▤</span><span className="pro-stat-caption">JUMLA YA KAZI</span></div><strong>{loading ? '—' : requests.length}</strong><small>Maombi yote uliyopangiwa</small><div className="pro-stat-bottom"><span className="stat-dot blue-dot"/> Kazi zilizosajiliwa</div></article>
+          <article className="pro-stat-card"><div className="pro-stat-top"><span className="pro-stat-icon icon-orange">◷</span><span className="pro-stat-caption">ZINAZOENDELEA</span></div><strong>{loading ? '—' : activeRequests.length}</strong><small>Kazi zinazosubiri kukamilika</small><div className="pro-stat-bottom"><span className="stat-dot orange-dot"/> Zinahitaji ufuatiliaji</div></article>
+          <article className="pro-stat-card"><div className="pro-stat-top"><span className="pro-stat-icon icon-green">✓</span><span className="pro-stat-caption">ZILIZOKAMILIKA</span></div><strong>{loading ? '—' : completedRequests.length}</strong><small>Kazi zilizofungwa kikamilifu</small><div className="pro-stat-bottom"><span className="stat-dot green-dot"/> Zimekamilika</div></article>
+          <article className="pro-stat-card"><div className="pro-stat-top"><span className="pro-stat-icon icon-purple">▦</span><span className="pro-stat-caption">MASOMO YAKO</span></div><strong>{loading ? '—' : subjectCount}</strong><small>Masomo yanayohusishwa nawe</small><div className="pro-stat-bottom"><span className="stat-dot purple-dot"/> Mgawanyo wa ufundishaji</div></article>
+        </div>
+      </section>
 
-      <div className="dashboard-lower-grid">
-        <section className="dashboard-panel featured-task">
-          <div className="dashboard-panel-heading"><div><span className="panel-kicker">NEXT ACTION</span><h2>Kazi inayofuata</h2></div><span className="panel-symbol">↗</span></div>
-          {loading ? <p className="dashboard-empty">Inapakia kazi zako…</p> : nextAction ? <><div className="featured-task-subject">{nextAction.subject_name || 'Somo'}</div><h3>{nextAction.request?.title || 'Kuingiza matokeo'}</h3><p className="task-meta">Kidato cha {nextAction.request?.form || '—'} · {nextAction.progress?.students_entered ?? 0}/{nextAction.progress?.students_total ?? '—'} wanafunzi</p><div className="task-progress"><span style={{width:`${nextAction.progress?.students_total ? Math.min(100, Math.round(Number(nextAction.progress.students_entered || 0) / Number(nextAction.progress.students_total) * 100)) : 0}%`}} /></div><div className="task-progress-caption"><span>Maendeleo ya kazi</span><strong>{nextAction.progress?.students_total ? Math.round(Number(nextAction.progress.students_entered || 0) / Number(nextAction.progress.students_total) * 100) : 0}%</strong></div>{nextAction.request?.due_at && <p className="task-deadline">Tarehe ya mwisho: {new Date(nextAction.request.due_at).toLocaleDateString('sw-TZ')}</p>}<Link to="/maombi" className="featured-task-link">Endelea na kazi <span>→</span></Link></> : <p className="dashboard-empty">Kwa sasa hakuna kazi inayokusubiri. Kazi mpya zikikupangiwa zitaonekana hapa.</p>}
-        </section>
+      <section className="pro-dash-content">
+        <article className="pro-content-card pro-next-task"><div className="pro-card-heading"><div><span className="pro-eyebrow">KINACHOHITAJI UMakini</span><h2>Kazi ya kuendelea nayo</h2></div><span className="pro-heading-icon">↗</span></div>
+          {loading ? <div className="pro-empty-state">Inapakia taarifa za kazi…</div> : nextAction ? <><div className="pro-task-chip">{nextAction.subject_name || 'Somo'}</div><h3>{nextAction.request?.title || 'Kuingiza matokeo'}</h3><p className="pro-task-description">Kidato cha {nextAction.request?.form || '—'} <span>•</span> {nextAction.progress?.students_entered ?? 0} kati ya {nextAction.progress?.students_total ?? '—'} wanafunzi</p><div className="pro-task-track"><span style={{width:`${nextAction.progress?.students_total ? Math.min(100, Math.round(Number(nextAction.progress.students_entered || 0) / Number(nextAction.progress.students_total) * 100)) : 0}%`}}/></div><div className="pro-task-track-meta"><span>Maendeleo ya kazi</span><strong>{nextAction.progress?.students_total ? Math.round(Number(nextAction.progress.students_entered || 0) / Number(nextAction.progress.students_total) * 100) : 0}%</strong></div>{nextAction.request?.due_at && <div className="pro-task-deadline"><span>MWISHO WA KUKAMILISHA</span><strong>{new Date(nextAction.request.due_at).toLocaleDateString('sw-TZ')}</strong></div>}<Link to="/maombi" className="pro-task-link">Fungua na uendelee <span>→</span></Link></> : <div className="pro-empty-state"><span className="pro-empty-check">✓</span><strong>Hakuna kazi inayosubiri</strong><p>Kazi mpya utakazopangiwa zitaonekana katika sehemu hii.</p></div>}
+        </article>
 
-        <section className="dashboard-panel activity-panel">
-          <div className="dashboard-panel-heading"><div><span className="panel-kicker">RECENT ACTIVITY</span><h2>Maombi ya hivi karibuni</h2></div><Link to="/maombi" className="panel-view-all">Ona yote ↗</Link></div>
-          {loading ? <p className="dashboard-empty">Inapakia…</p> : requests.length === 0 ? <p className="dashboard-empty">Hakuna maombi kwa sasa.</p> : <div className="dashboard-activity-list">{requests.slice(0,5).map(item => <div className="dashboard-activity-item" key={item.id}><span className={`activity-status ${item.progress?.status === 'completed' ? 'done' : 'pending'}`}>{item.progress?.status === 'completed' ? '✓' : '•'}</span><div><strong>{item.subject_name || 'Somo'}</strong><small>{item.request?.title || 'Matokeo'} · Kidato cha {item.request?.form || '—'}</small></div><span className={`activity-state ${item.progress?.status === 'completed' ? 'done' : ''}`}>{item.progress?.status === 'completed' ? 'Imekamilika' : 'Inaendelea'}</span></div>)}</div>}
-        </section>
-      </div>
-    </section>
+        <article className="pro-content-card pro-recent"><div className="pro-card-heading"><div><span className="pro-eyebrow">REKODI ZA HIVI KARIBUNI</span><h2>Shughuli za kazi</h2></div><Link to="/maombi" className="pro-see-all">Ona zote ↗</Link></div>
+          {loading ? <div className="pro-empty-state">Inapakia…</div> : requests.length === 0 ? <div className="pro-empty-state">Hakuna shughuli mpya kwa sasa.</div> : <div className="pro-activity-list">{requests.slice(0,5).map(item => <div className="pro-activity-row" key={item.id}><span className={`pro-activity-icon ${item.progress?.status === 'completed' ? 'is-done' : 'is-open'}`}>{item.progress?.status === 'completed' ? '✓' : '◷'}</span><div className="pro-activity-main"><strong>{item.subject_name || 'Somo'}</strong><span>{item.request?.title || 'Matokeo'} · Kidato cha {item.request?.form || '—'}</span></div><span className={`pro-activity-status ${item.progress?.status === 'completed' ? 'status-done' : 'status-open'}`}>{item.progress?.status === 'completed' ? 'Imekamilika' : 'Inaendelea'}</span></div>)}</div>}
+        </article>
+      </section>
+      <footer className="pro-dash-footer"><span>MWISECO · MWISHO WA SHAMBA SECONDARY SCHOOL</span><span>TEACHER WORKSPACE</span></footer>
+    </main>
   )
 }
