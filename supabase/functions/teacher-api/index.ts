@@ -394,6 +394,7 @@ async function handleChatList(profileId: string, includeHidden = false): Promise
       participant_count: members.length,
       last_message: lastMessage ? { ...lastMessage, body: lastMessage.deleted_at ? "Ujumbe umefutwa" : lastMessage.body } : null,
       unread_count: unreadCount,
+      hidden_at: membershipById.get(String(conversation.id))?.hidden_at ?? null,
       my_role: membershipById.get(String(conversation.id))?.participant_role ?? "member",
     };
   });
