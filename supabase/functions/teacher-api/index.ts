@@ -215,7 +215,13 @@ async function sendPush(ownerType: "teacher" | "secretary", payload: Record<stri
   const filters = ownerType === "teacher"
     ? "owner_type=eq.teacher&owner_profile_id=eq." + encodeURIComponent(profileId ?? "")
     : "owner_type=eq.secretary&owner_email=eq." + encodeURIComponent(SECRETARY_EMAIL)
-  const subscriptions = await rows("staff_push_subscriptions?select=id,endpoint,p256dh,auth&" + filters)
+  let subscriptions: any[]
+  try {
+    subscriptions = await rows("staff_push_subscriptions?select=id,endpoint,p256dh,auth&" + filters)
+  } catch {
+    console.error("Staff push subscription lookup failed")
+    return { configured: true, subscriptions: 0, sent: 0, failed: 1, expired: 0 }
+  }
   const outcomes = await Promise.all(subscriptions.map(async (item) => {
     try {
       await webpush.sendNotification(
@@ -226,7 +232,7 @@ async function sendPush(ownerType: "teacher" | "secretary", payload: Record<stri
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode ?? 0)
       if (status === 404 || status === 410) {
-        await db("staff_push_subscriptions?id=eq." + encodeURIComponent(item.id), { method: "DELETE" })
+        try { await db("staff_push_subscriptions?id=eq." + encodeURIComponent(item.id), { method: "DELETE" }) } catch { /* stale endpoint cleanup is best effort */ }
         return "expired"
       }
       console.error("Staff push delivery failed", status)
