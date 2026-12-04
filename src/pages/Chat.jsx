@@ -36,6 +36,14 @@ export default function Chat() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [replyTo, setReplyTo] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [messageSearch, setMessageSearch] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [recording, setRecording] = useState(false)
+  const fileInputRef = useRef(null)
+  const recorderRef = useRef(null)
+  const recordingChunksRef = useRef([])
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -100,6 +108,99 @@ export default function Chat() {
     [person.full_name, person.subject, person.role].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [people, search])
 
+  async function sendFile(file, caption = '') {
+    if (!file || !selected?.id) return
+    if (file.size > 4 * 1024 * 1024) { setError('Kwa sasa faili lisizidi MB 4 ili litumwe vizuri hata kwenye mtandao wa simu.'); return }
+    setBusy(true)
+    setError('')
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('Imeshindikana kusoma faili.'))
+        reader.readAsDataURL(file)
+      })
+      const base64 = String(dataUrl).split(',')[1] || ''
+      const result = await teacherApi.uploadChatAttachment(token, selected.id, file.name, file.type || 'application/octet-stream', base64, caption)
+      setMessages(current => [...current, result.message])
+      await loadConversations()
+    } catch (err) { setError(err.message || 'Faili halikutumwa.') }
+    finally { setBusy(false) }
+  }
+
+  async function toggleReaction(item, emoji) {
+    try {
+      await teacherApi.reactChatMessage(token, item.id, emoji)
+      await loadMessages(selected.id)
+    } catch (err) { setError(err.message || 'Reaction haikuhifadhiwa.') }
+  }
+
+  async function togglePin(item) {
+    try {
+      await teacherApi.pinChatMessage(token, item.id, !item.is_pinned)
+      await loadMessages(selected.id)
+    } catch (err) { setError(err.message || 'Ujumbe haukubandikwa.') }
+  }
+
+  async function searchInChat(value) {
+    setMessageSearch(value)
+    if (value.trim().length < 2 || !selected?.id) { setSearchResults([]); return }
+    try {
+      const result = await teacherApi.searchChatMessages(token, selected.id, value)
+      setSearchResults(result.messages || [])
+    } catch (err) { setError(err.message || 'Utafutaji haukufanikiwa.') }
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id)
+    setReplyTo(null)
+    setMessage(item.body)
+    inputRef.current?.focus()
+  }
+
+  async function deleteMessage(item) {
+    if (!window.confirm('Una uhakika unataka kufuta ujumbe huu?')) return
+    try {
+      await teacherApi.deleteChatMessage(token, item.id)
+      await loadMessages(selected.id)
+    } catch (err) { setError(err.message || 'Ujumbe haukufutika.') }
+  }
+
+  async function forwardMessage(item, targetConversationId) {
+    if (!targetConversationId) return
+    try {
+      await teacherApi.forwardChatMessage(token, item.id, targetConversationId)
+      await loadConversations()
+    } catch (err) { setError(err.message || 'Ujumbe haukuweza kusambazwa.') }
+  }
+
+  async function startVoiceRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('Kifaa hiki hakiruhusu kurekodi sauti kwenye kivinjari hiki.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      recorderRef.current = recorder
+      recordingChunksRef.current = []
+      recorder.ondataavailable = event => { if (event.data.size) recordingChunksRef.current.push(event.data) }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop())
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        const file = new File([blob], 'voice-note.webm', { type: blob.type || 'audio/webm' })
+        await sendFile(file)
+        setRecording(false)
+      }
+      recorder.start()
+      setRecording(true)
+    } catch { setError('Ruhusu matumizi ya microphone ili kurekodi sauti.') }
+  }
+
+  function stopVoiceRecording() {
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+  }
+
   async function openDirect(person) {
     setBusy(true)
     setError('')
@@ -149,8 +250,15 @@ export default function Chat() {
     setBusy(true)
     setError('')
     try {
-      const result = await teacherApi.sendChatMessage(token, selected.id, value)
-      setMessages(current => [...current, result.message])
+      if (editingId) {
+        await teacherApi.editChatMessage(token, editingId, value)
+        setEditingId(null)
+        await loadMessages(selected.id)
+      } else {
+        const result = await teacherApi.sendChatMessage(token, selected.id, value, replyTo?.id || null)
+        setMessages(current => [...current, result.message])
+        setReplyTo(null)
+      }
       setMessage('')
       await loadConversations()
       inputRef.current?.focus()
@@ -220,24 +328,47 @@ export default function Chat() {
           <header className="chat-thread-header">
             <button className="chat-back" onClick={() => setSelected(null)} aria-label="Rudi kwenye mazungumzo">‹</button>
             <Avatar name={selected.display_title} image={selected.display_image} small />
-            <div><strong>{selected.display_title}</strong><small>{selected.conversation_type === 'group' ? `Kundi la walimu • ${selected.participant_count || '—'} wanachama` : (selected.other_person?.subject || 'Mazungumzo binafsi')}</small></div>
+            <div className="chat-thread-title"><strong>{selected.display_title}</strong><small>{selected.conversation_type === 'group' ? `Kundi la walimu • ${selected.participant_count || '—'} wanachama` : (selected.other_person?.subject || 'Mazungumzo binafsi')}</small></div>
+            <input className="chat-message-search" value={messageSearch} onChange={event => searchInChat(event.target.value)} placeholder="Tafuta ujumbe..." aria-label="Tafuta ujumbe ndani ya chat" />
           </header>
           <div className="chat-thread-body">
             <div className="chat-privacy-note"><span>🔒</span> Mazungumzo haya ni kwa washiriki wa chat hii pekee.</div>
+            {messages.some(item => item.is_pinned) && <div className="chat-pinned-banner">📌 Ujumbe uliobandikwa: {messages.find(item => item.is_pinned)?.body}</div>}
+            {searchResults.length > 0 && <div className="chat-search-results"><strong>Matokeo ya utafutaji: {searchResults.length}</strong>{searchResults.map(hit => <button key={hit.id} onClick={() => setMessageSearch('')}>{hit.body}</button>)}</div>}
             {messages.map(item => {
               const own = item.sender_profile_id === teacher?.id
               return <article key={item.id} className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
                   {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">{item.sender_name || "Mwalimu"}</strong>}
+                  {item.forwarded_from_id && <small className="chat-forwarded">↗ Imesambazwa</small>}
+                  {item.reply_to_id && <small className="chat-reply-context">↪ Umejibu ujumbe uliotangulia</small>}
+                  {item.message_type === 'image' && item.attachment_url && <a href={item.attachment_url} target="_blank" rel="noreferrer"><img className="chat-attachment-image" src={item.attachment_url} alt={item.attachment_name || 'Picha'} /></a>}
+                  {item.message_type === 'audio' && item.attachment_url && <audio className="chat-audio-player" controls preload="none" src={item.attachment_url}>Kifaa hakichezi sauti hii.</audio>}
+                  {item.message_type === 'file' && item.attachment_url && <a className="chat-file-link" href={item.attachment_url} target="_blank" rel="noreferrer">📎 {item.attachment_name || item.body} <small>{item.attachment_size ? (item.attachment_size / 1048576).toFixed(2) + ' MB' : ''}</small></a>}
                   <p>{item.body}</p>
-                  <time>{timeLabel(item.created_at)}{item.edited_at ? ' • imehaririwa' : ''}</time>
+                  {item.reactions?.length > 0 && <div className="chat-reactions">{item.reactions.map(reaction => <button key={reaction.emoji} className={reaction.reacted_by_me ? 'mine' : ''} onClick={() => toggleReaction(item, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>)}</div>}
+                  <time>{timeLabel(item.created_at)}{item.edited_at ? ' • imehaririwa' : ''}{item.is_pinned ? ' • 📌' : ''}</time>
+                  <div className="chat-message-actions">
+                    {['👍','❤️','😂','🙏'].map(emoji => <button key={emoji} title={`React ${emoji}`} onClick={() => toggleReaction(item, emoji)}>{emoji}</button>)}
+                    <button title="Jibu" onClick={() => { setReplyTo(item); setEditingId(null); inputRef.current?.focus() }}>↩</button>
+                    <button title={item.is_pinned ? 'Ondoa pin' : 'Bandika'} onClick={() => togglePin(item)}>📌</button>
+                    {own && item.message_type === 'text' && !item.deleted_at && <button title="Hariri" onClick={() => startEdit(item)}>✎</button>}
+                    {own && !item.deleted_at && <button title="Futa" onClick={() => deleteMessage(item)}>🗑</button>}
+                    <select title="Forward" defaultValue="" onChange={event => { forwardMessage(item, event.target.value); event.target.value = '' }}>
+                      <option value="">↗</option>{conversations.filter(chat => chat.id !== selected.id).map(chat => <option key={chat.id} value={chat.id}>{chat.display_title}</option>)}
+                    </select>
+                  </div>
                 </div>
               </article>
             })}
             <div ref={bottomRef} />
           </div>
+          {(replyTo || editingId) && <div className="chat-replying-to"><span>{editingId ? 'Unahariri ujumbe' : `Unamjibu ${replyTo?.sender_name || 'ujumbe'}`}</span><strong>{editingId ? 'Unaweza kubadilisha maandishi hapa chini' : replyTo?.body}</strong><button onClick={() => { setReplyTo(null); setEditingId(null); setMessage('') }}>×</button></div>}
           <form className="chat-composer" onSubmit={sendMessage}>
-            <textarea ref={inputRef} value={message} onChange={event => setMessage(event.target.value)} maxLength={4000} rows={1} placeholder="Andika ujumbe..." onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(event) } }} />
+            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" hidden onChange={event => { const file = event.target.files?.[0]; if (file) sendFile(file); event.target.value = '' }} />
+            <button type="button" className="chat-attach-button" disabled={busy} onClick={() => fileInputRef.current?.click()} title="Tuma picha au nyaraka">＋</button>
+            <button type="button" className={recording ? 'chat-recording' : 'chat-attach-button'} disabled={busy} onClick={() => recording ? stopVoiceRecording() : startVoiceRecording()} title={recording ? 'Simamisha kurekodi' : 'Rekodi sauti'}>{recording ? '■' : '🎙'}</button>
+            <textarea ref={inputRef} value={message} onChange={event => setMessage(event.target.value)} maxLength={4000} rows={1} placeholder={editingId ? 'Hariri ujumbe...' : replyTo ? 'Andika jibu...' : 'Andika ujumbe...'} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(event) } }} />
             <button type="submit" disabled={busy || !message.trim()} aria-label="Tuma ujumbe">➤</button>
           </form>
           <div className="chat-composer-hint">Enter kutuma • Shift + Enter kwenda mstari mpya</div>

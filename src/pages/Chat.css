@@ -68,3 +68,31 @@
 .chat-welcome button{font-size:12px;padding:10px 15px}
 .chat-footer-note{text-align:center;color:var(--text-muted);font-size:10px}
 @media(max-width:760px){.content:has(.chat-page){padding:12px 10px}.chat-page{min-height:calc(100vh - 88px);gap:12px}.chat-page-heading h1{font-size:21px}.chat-page-heading p{font-size:11px;max-width:220px}.chat-new-button{font-size:10px;padding:9px}.chat-workspace{display:block;min-height:calc(100vh - 190px);max-height:calc(100vh - 190px);position:relative}.chat-inbox,.chat-thread{height:100%;width:100%}.chat-inbox.mobile-hidden,.chat-thread:not(.mobile-visible){display:none}.chat-back{display:block}.chat-thread-header{padding:0 10px}.chat-thread-body{padding:14px 10px}.chat-bubble{max-width:88%}.chat-footer-note{font-size:9px}}
+
+
+.chat-thread-title{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.chat-message-search{width:min(220px,34%);min-width:90px;padding:8px 10px;background:#101013;border:1px solid var(--border);border-radius:8px;color:var(--text);font:inherit;font-size:11px}
+.chat-search-results{align-self:stretch;display:flex;flex-direction:column;gap:5px;padding:10px 12px;background:var(--surface-hover);border:1px solid var(--border);border-radius:10px;font-size:11px}
+.chat-search-results button{text-align:left;background:transparent;color:var(--text-muted);padding:5px;border-bottom:1px solid var(--border);font-size:11px}
+.chat-attachment-image{display:block;max-width:min(320px,65vw);max-height:280px;object-fit:contain;border-radius:8px;margin:3px 0 8px}
+.chat-audio-player{display:block;max-width:280px;width:100%;height:38px;margin:5px 0}
+.chat-file-link{display:flex;flex-direction:column;gap:4px;padding:11px;background:rgba(255,255,255,.045);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;margin:4px 0 8px}
+.chat-file-link small{color:var(--text-muted);font-size:10px}
+.chat-forwarded,.chat-reply-context{display:block;color:var(--text-muted);font-size:9px;font-style:italic;margin-bottom:5px}
+.chat-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chat-reactions button{padding:3px 7px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.04);font-size:10px;color:var(--text)}
+.chat-reactions button.mine{border-color:var(--primary);background:rgba(34,197,94,.12)}
+.chat-message-actions{display:flex;align-items:center;gap:2px;margin-top:7px;padding-top:5px;border-top:1px solid rgba(128,128,128,.13);opacity:.75}
+.chat-message-actions button,.chat-message-actions select{background:transparent;border:0;color:var(--text-muted);font-size:11px;padding:3px 5px;min-width:24px}
+.chat-message-actions button:hover,.chat-message-actions select:hover{color:var(--primary);background:rgba(255,255,255,.06);border-radius:5px}
+.chat-message-actions select{max-width:48px;font-size:10px}
+.chat-replying-to{position:relative;display:flex;flex-direction:column;gap:4px;padding:8px 44px 8px 15px;border-top:1px solid var(--border);background:rgba(34,197,94,.06)}
+.chat-replying-to span{font-size:10px;color:var(--primary);font-weight:700}
+.chat-replying-to strong{font-size:11px;color:var(--text-muted);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-replying-to button{position:absolute;right:12px;top:8px;background:transparent;color:var(--text-muted);font-size:19px}
+.chat-composer .chat-attach-button,.chat-composer .chat-recording{flex:0 0 38px;width:38px;height:38px;border-radius:50%;padding:0;background:var(--surface-hover);border:1px solid var(--border);color:var(--text);font-size:17px}
+.chat-composer .chat-recording{background:rgba(239,68,68,.18);border-color:#ef4444;color:#ef4444;animation:chat-record-pulse 1.2s infinite}
+@keyframes chat-record-pulse{50%{opacity:.55}}
+@media(max-width:760px){.chat-thread-header{gap:7px;padding:0 8px}.chat-thread-title{max-width:42%}.chat-message-search{width:34%;font-size:10px}.chat-message-actions{opacity:1;flex-wrap:wrap}.chat-message-actions button{padding:5px}.chat-composer{gap:5px;padding:9px 7px 5px}.chat-composer .chat-attach-button,.chat-composer .chat-recording{flex-basis:32px;width:32px;height:32px}.chat-composer textarea{min-width:0;padding:9px;font-size:12px}.chat-composer button[type=submit]{width:36px;height:36px}.chat-bubble{max-width:92%}}
+
+.chat-pinned-banner{align-self:stretch;padding:9px 12px;border:1px solid rgba(34,197,94,.25);background:rgba(34,197,94,.07);border-radius:8px;color:var(--text);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
