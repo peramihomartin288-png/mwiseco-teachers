@@ -9,6 +9,7 @@ import logoImg from './assets/logo.png'
 import Layout from './components/Layout.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Welcome from './pages/Welcome.jsx'
 import Requests from './pages/Requests.jsx'
 import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
@@ -20,24 +21,38 @@ import Chat from './pages/Chat.jsx'
 import AcademicHub from './pages/AcademicHub.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
-const TIMEOUT_MS = 15 * 60 * 1000 // Dakika 15
+const TIMEOUT_MS = 15 * 60 * 1000
 
 function Login({ onLogin }) {
   const [pin, setPin] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pinStatus, setPinStatus] = useState('idle')
 
-  async function submit(e) {
-    e.preventDefault()
-    setError('')
-    if (!/^\d{4}$/.test(pin)) {
-      setError('PIN lazima iwe na tarakimu nne.')
-      return
-    }
+  async function submitPin(value) {
+    if (busy || value.length !== 4 || !isSupabaseConfigured) return
     setBusy(true)
-    try { await onLogin(pin) }
-    catch (err) { setError(err.message) }
-    finally { setBusy(false) }
+    setError('')
+    setPinStatus('checking')
+    try {
+      await onLogin(value)
+      setPinStatus('success')
+    } catch (err) {
+      setError(err.message || 'PIN si sahihi. Jaribu tena.')
+      setPinStatus('error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function handlePinChange(event) {
+    const value = event.target.value.replace(/\\D/g, '').slice(0, 4)
+    setPin(value)
+    if (pinStatus === 'error') {
+      setPinStatus('idle')
+      setError('')
+    }
+    if (value.length === 4) submitPin(value)
   }
 
   return (
@@ -45,15 +60,38 @@ function Login({ onLogin }) {
       <section className="login-card">
         <img src={logoImg} alt="MWISECO Logo" className="brand-logo" />
         <h1>MWISECO Teachers</h1>
-        <p className="muted">Weka PIN yako ili kuingia kwenye mfumo.</p>
-        <form onSubmit={submit} className="stack">
-          <label>PIN ya mwalimu
-            <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} pattern="[0-9]{4}" autoFocus required placeholder="Weka PIN yako" />
-          </label>
-          {error && <p className="alert error">{error}</p>}
-          <button disabled={busy || pin.length !== 4 || !isSupabaseConfigured}>{busy ? 'Inaingia…' : 'Ingia kwenye mfumo'}</button>
+        <p className="muted">Karibu tena, mwalimu. Ingiza PIN yako kuendelea.</p>
+        <form onSubmit={event => event.preventDefault()} className="stack login-pin-form">
+          <label htmlFor="teacher-pin">PIN ya mwalimu</label>
+          <div className={`pin-entry ${pinStatus === 'error' ? 'has-error' : ''} ${pinStatus === 'success' ? 'has-success' : ''}`}>
+            <div className="pin-boxes" aria-hidden="true">
+              {[0, 1, 2, 3].map(index => (
+                <span className={`pin-box ${pinStatus === 'error' ? 'invalid' : ''} ${pinStatus === 'success' ? 'valid' : ''} ${pin.length > index && pinStatus !== 'error' ? 'filled' : ''}`} key={index}>
+                  {pin.length > index ? '•' : ''}
+                </span>
+              ))}
+            </div>
+            <input
+              id="teacher-pin"
+              className="pin-real-input"
+              value={pin}
+              onChange={handlePinChange}
+              type="password"
+              inputMode="numeric"
+              autoComplete="current-password"
+              maxLength={4}
+              pattern="[0-9]{4}"
+              autoFocus
+              required
+              aria-label="Ingiza PIN ya tarakimu nne"
+              disabled={busy}
+            />
+          </div>
+          <p className="pin-hint">{busy ? 'Inathibitisha PIN…' : 'Ingiza tarakimu nne. Mfumo utaingia moja kwa moja.'}</p>
+          {error && <p className="alert error" role="alert">{error}</p>}
           {!isSupabaseConfigured && <p className="alert warning">Weka mipangilio ya Supabase kwenye .env.local</p>}
         </form>
+        <p className="login-footer">MWISHO WA SHAMBA SECONDARY SCHOOL</p>
       </section>
     </main>
   )
@@ -63,7 +101,6 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [checking, setChecking] = useState(true)
 
-  // Rejesha session tu ikiwa token, mwalimu na muda wake ni halali.
   useEffect(() => {
     const saved = localStorage.getItem(SESSION_KEY)
     if (saved) {
@@ -87,7 +124,6 @@ export default function App() {
     setChecking(false)
   }, [])
 
-  // Funga session mara moja muda wa kutokuwa na shughuli unapofika dakika 15.
   useEffect(() => {
     if (!session) return
     const interval = setInterval(() => {
@@ -125,18 +161,15 @@ export default function App() {
   }
 
   if (checking) return <div style={{display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#000', color: '#fff'}}>Inapakia…</div>
-
-  // Kama hana session, mpe Login tu (hakuna routes za ndani)
   if (!session?.token) return <Login onLogin={login} />
 
-  // Kama ana session, mruhusu kuingia kwenye Routes
   return (
     <BrowserRouter>
       <Routes>
-        {/* Kila kitu kilicho ndani ya ProtectedRoute kinahitaji token */}
         <Route element={<ProtectedRoute session={session} />}>
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Welcome />} />
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/maombi" element={<Requests />} />
             <Route path="/wanafunzi-wa-somo" element={<SubjectRoster />} />
             <Route path="/utendaji" element={<TeacherPerformance />} />
