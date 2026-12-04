@@ -342,16 +342,16 @@ async function handleChatPeople(profileId: string): Promise<Response> {
   return json({ people });
 }
 
-async function handleChatList(profileId: string): Promise<Response> {
+async function handleChatList(profileId: string, includeHidden = false): Promise<Response> {
   const memberships = await rows(
-    "chat_participants?select=conversation_id,participant_role,last_read_at&profile_id=eq." +
-    encodeURIComponent(profileId) + "&limit=200",
+    "chat_participants?select=conversation_id,participant_role,last_read_at,hidden_at&profile_id=eq." +
+    encodeURIComponent(profileId) + (includeHidden ? "&hidden_at=not.is.null" : "&hidden_at=is.null") + "&limit=200",
   );
   const ids = [...new Set(memberships.map((item) => String(item.conversation_id)))];
   if (!ids.length) return json({ conversations: [] });
   const [conversations, participants, messages] = await Promise.all([
-    rows("chat_conversations?select=id,conversation_type,title,description,created_by,created_at,last_message_at&id=" +
-      inFilter(ids) + "&order=last_message_at.desc&limit=200"),
+    rows("chat_conversations?select=id,conversation_type,title,description,created_by,created_at,last_message_at,group_scope,group_subject_id,is_active&id=" +
+      inFilter(ids) + "&is_active=eq.true&order=last_message_at.desc&limit=200"),
     rows("chat_participants?select=conversation_id,profile_id,participant_role&conversation_id=" + inFilter(ids) + "&limit=2000"),
     rows("chat_messages?select=id,conversation_id,sender_profile_id,body,created_at,deleted_at&conversation_id=" +
       inFilter(ids) + "&order=created_at.desc&limit=1000"),
@@ -394,10 +394,25 @@ async function handleChatList(profileId: string): Promise<Response> {
       participant_count: members.length,
       last_message: lastMessage ? { ...lastMessage, body: lastMessage.deleted_at ? "Ujumbe umefutwa" : lastMessage.body } : null,
       unread_count: unreadCount,
+      hidden_at: membershipById.get(String(conversation.id))?.hidden_at ?? null,
       my_role: membershipById.get(String(conversation.id))?.participant_role ?? "member",
     };
   });
   return json({ conversations: conversationsResult });
+}
+
+async function handleHideChat(body: Record<string, unknown>, profileId: string, hidden: boolean): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return json({ error: "Mazungumzo hayajatambuliwa." }, 400);
+  const membership = await requireChatMembership(conversationId, profileId);
+  if (!membership) return json({ error: "Huna ruhusa ya kubadilisha mazungumzo haya." }, 403);
+  await write(
+    "chat_participants?conversation_id=eq." + encodeURIComponent(conversationId) +
+      "&profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { hidden_at: hidden ? new Date().toISOString() : null },
+  );
+  return json({ ok: true, hidden });
 }
 
 async function handleCreateDirectChat(body: Record<string, unknown>, profileId: string): Promise<Response> {
@@ -420,10 +435,17 @@ async function handleCreateDirectChat(body: Record<string, unknown>, profileId: 
     "chat_participants?on_conflict=conversation_id,profile_id",
     "POST",
     [
-      { conversation_id: conversation.id, profile_id: profileId, participant_role: "member" },
+      { conversation_id: conversation.id, profile_id: profileId, participant_role: "member", hidden_at: null },
       { conversation_id: conversation.id, profile_id: targetId, participant_role: "member" },
     ],
     "resolution=merge-duplicates,return=minimal",
+  );
+  // Reopening a direct chat from the teacher directory restores it to this teacher's main list.
+  await write(
+    "chat_participants?conversation_id=eq." + encodeURIComponent(String(conversation.id)) +
+      "&profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { hidden_at: null },
   );
   return json({ conversationId: conversation.id });
 }
@@ -1626,7 +1648,9 @@ Deno.serve(async (req: Request) => {
     if (action === "create_academic_assessment") return await handleCreateAssessment(body, session.profileId)
     if (action === "create_academic_notice") return await handleCreateAcademicNotice(body, session.profileId)
     if (action === "chat_people") return await handleChatPeople(session.profileId)
-    if (action === "chat_list") return await handleChatList(session.profileId)
+    if (action === "chat_list") return await handleChatList(session.profileId, body.includeHidden === true)
+    if (action === "hide_chat") return await handleHideChat(body, session.profileId, true)
+    if (action === "restore_chat") return await handleHideChat(body, session.profileId, false)
     if (action === "create_direct_chat") return await handleCreateDirectChat(body, session.profileId)
     if (action === "create_chat_group") return await handleCreateChatGroup(body, session.profileId)
     if (action === "chat_messages") return await handleChatMessages(body, session.profileId)

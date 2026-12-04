@@ -28,6 +28,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([])
   const [message, setMessage] = useState('')
   const [search, setSearch] = useState('')
+  const [showHidden, setShowHidden] = useState(false)
   const [showPeople, setShowPeople] = useState(false)
   const [showGroup, setShowGroup] = useState(false)
   const [groupTitle, setGroupTitle] = useState('')
@@ -47,11 +48,11 @@ export default function Chat() {
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
 
-  const loadConversations = useCallback(async () => {
-    const result = await teacherApi.chatList(token)
+  const loadConversations = useCallback(async (includeHidden = showHidden) => {
+    const result = await teacherApi.chatList(token, includeHidden)
     setConversations(result.conversations || [])
     return result.conversations || []
-  }, [token])
+  }, [token, showHidden])
 
   const loadPeople = useCallback(async () => {
     const result = await teacherApi.chatPeople(token)
@@ -107,6 +108,25 @@ export default function Chat() {
   const filteredPeople = useMemo(() => people.filter(person =>
     [person.full_name, person.subject, person.role].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [people, search])
+
+  async function hideSelectedChat() {
+    if (!selected?.id) return
+    const restore = Boolean(selected.hidden_at)
+    const prompt = restore
+      ? 'Unataka kurejesha mazungumzo haya kwenye Chat List?'
+      : 'Ondoa mazungumzo haya kwenye Chat List yako? Ujumbe na historia vitabaki kwa washiriki wengine.'
+    if (!window.confirm(prompt)) return
+    setBusy(true)
+    setError('')
+    try {
+      if (restore) await teacherApi.restoreChat(token, selected.id)
+      else await teacherApi.hideChat(token, selected.id)
+      setSelected(null)
+      await loadConversations(showHidden)
+    } catch (err) {
+      setError(err.message || 'Imeshindikana kubadilisha Chat List.')
+    } finally { setBusy(false) }
+  }
 
   async function sendFile(file, caption = '') {
     if (!file || !selected?.id) return
@@ -289,6 +309,7 @@ export default function Chat() {
           <div className="chat-inbox-actions">
             <button className={showPeople ? 'active' : ''} onClick={() => { setShowPeople(value => !value); setShowGroup(false) }}>＋ Chat mpya</button>
             <button onClick={() => { setShowGroup(true); setShowPeople(false) }}>＋ Kundi</button>
+            <button className={showHidden ? 'active' : ''} onClick={() => { setShowHidden(value => !value); setSelected(null); loadConversations(!showHidden).catch(err => setError(err.message)) }}>{showHidden ? 'Chat zilizofichwa' : 'Zilizofichwa'}</button>
           </div>
         </div>
 
@@ -330,12 +351,14 @@ export default function Chat() {
             <Avatar name={selected.display_title} image={selected.display_image} small />
             <div className="chat-thread-title"><strong>{selected.display_title}</strong><small>{selected.conversation_type === 'group' ? `Kundi la walimu • ${selected.participant_count || '—'} wanachama` : (selected.other_person?.subject || 'Mazungumzo binafsi')}</small></div>
             <input className="chat-message-search" value={messageSearch} onChange={event => searchInChat(event.target.value)} placeholder="Tafuta ujumbe..." aria-label="Tafuta ujumbe ndani ya chat" />
+            <button className="chat-hide-button" onClick={hideSelectedChat} disabled={busy}>{selected.hidden_at ? 'Rejesha' : 'Ondoa list'}</button>
           </header>
           <div className="chat-thread-body">
             <div className="chat-privacy-note"><span>🔒</span> Mazungumzo haya ni kwa washiriki wa chat hii pekee.</div>
             {messages.some(item => item.is_pinned) && <div className="chat-pinned-banner">📌 Ujumbe uliobandikwa: {messages.find(item => item.is_pinned)?.body}</div>}
             {searchResults.length > 0 && <div className="chat-search-results"><strong>Matokeo ya utafutaji: {searchResults.length}</strong>{searchResults.map(hit => <button key={hit.id} onClick={() => setMessageSearch('')}>{hit.body}</button>)}</div>}
             {messages.map(item => {
+              if (item.message_type === 'system') return <div key={item.id} className="chat-system-message">{item.body}</div>
               const own = item.sender_profile_id === teacher?.id
               return <article key={item.id} className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
