@@ -342,10 +342,10 @@ async function handleChatPeople(profileId: string): Promise<Response> {
   return json({ people });
 }
 
-async function handleChatList(profileId: string): Promise<Response> {
+async function handleChatList(profileId: string, includeHidden = false): Promise<Response> {
   const memberships = await rows(
-    "chat_participants?select=conversation_id,participant_role,last_read_at&profile_id=eq." +
-    encodeURIComponent(profileId) + "&limit=200",
+    "chat_participants?select=conversation_id,participant_role,last_read_at,hidden_at&profile_id=eq." +
+    encodeURIComponent(profileId) + (includeHidden ? "&hidden_at=not.is.null" : "&hidden_at=is.null") + "&limit=200",
   );
   const ids = [...new Set(memberships.map((item) => String(item.conversation_id)))];
   if (!ids.length) return json({ conversations: [] });
@@ -398,6 +398,20 @@ async function handleChatList(profileId: string): Promise<Response> {
     };
   });
   return json({ conversations: conversationsResult });
+}
+
+async function handleHideChat(body: Record<string, unknown>, profileId: string, hidden: boolean): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return json({ error: "Mazungumzo hayajatambuliwa." }, 400);
+  const membership = await requireChatMembership(conversationId, profileId);
+  if (!membership) return json({ error: "Huna ruhusa ya kubadilisha mazungumzo haya." }, 403);
+  await write(
+    "chat_participants?conversation_id=eq." + encodeURIComponent(conversationId) +
+      "&profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { hidden_at: hidden ? new Date().toISOString() : null },
+  );
+  return json({ ok: true, hidden });
 }
 
 async function handleCreateDirectChat(body: Record<string, unknown>, profileId: string): Promise<Response> {
@@ -1626,7 +1640,9 @@ Deno.serve(async (req: Request) => {
     if (action === "create_academic_assessment") return await handleCreateAssessment(body, session.profileId)
     if (action === "create_academic_notice") return await handleCreateAcademicNotice(body, session.profileId)
     if (action === "chat_people") return await handleChatPeople(session.profileId)
-    if (action === "chat_list") return await handleChatList(session.profileId)
+    if (action === "chat_list") return await handleChatList(session.profileId, body.includeHidden === true)
+    if (action === "hide_chat") return await handleHideChat(body, session.profileId, true)
+    if (action === "restore_chat") return await handleHideChat(body, session.profileId, false)
     if (action === "create_direct_chat") return await handleCreateDirectChat(body, session.profileId)
     if (action === "create_chat_group") return await handleCreateChatGroup(body, session.profileId)
     if (action === "chat_messages") return await handleChatMessages(body, session.profileId)
