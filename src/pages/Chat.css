@@ -94,3 +94,5 @@
 .chat-composer .chat-recording{background:rgba(239,68,68,.18);border-color:#ef4444;color:#ef4444;animation:chat-record-pulse 1.2s infinite}
 @keyframes chat-record-pulse{50%{opacity:.55}}
 @media(max-width:760px){.chat-thread-header{gap:7px;padding:0 8px}.chat-thread-title{max-width:42%}.chat-message-search{width:34%;font-size:10px}.chat-message-actions{opacity:1;flex-wrap:wrap}.chat-message-actions button{padding:5px}.chat-composer{gap:5px;padding:9px 7px 5px}.chat-composer .chat-attach-button,.chat-composer .chat-recording{flex-basis:32px;width:32px;height:32px}.chat-composer textarea{min-width:0;padding:9px;font-size:12px}.chat-composer button[type=submit]{width:36px;height:36px}.chat-bubble{max-width:92%}}
+
+.chat-pinned-banner{align-self:stretch;padding:9px 12px;border:1px solid rgba(34,197,94,.25);background:rgba(34,197,94,.07);border-radius:8px;color:var(--text);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
