@@ -120,7 +120,7 @@ begin
       on tc.profile_id = p.id and tc.is_active = true
     cross join lateral regexp_split_to_table(coalesce(p.subject, ''), ',') assigned_subject
     where lower(trim(assigned_subject)) = lower(trim(v_subject.name))
-       or (lower(trim(assigned_subject)) = 'english language' and lower(trim(v_subject.name)) = 'english';
+       or (lower(trim(assigned_subject)) = 'english language' and lower(trim(v_subject.name)) = 'english');
 
     if cardinality(v_target_ids) >= 2 then
       insert into public.chat_conversations
@@ -205,7 +205,12 @@ $$;
 
 drop trigger if exists profiles_sync_chat_groups on public.profiles;
 create trigger profiles_sync_chat_groups
-after insert or update or delete on public.profiles
+after insert or delete on public.profiles
+for each statement execute function public.sync_teacher_chat_groups_trigger();
+
+drop trigger if exists profiles_update_subject_sync_chat_groups on public.profiles;
+create trigger profiles_update_subject_sync_chat_groups
+after update of subject on public.profiles
 for each statement execute function public.sync_teacher_chat_groups_trigger();
 
 drop trigger if exists teacher_credentials_sync_chat_groups on public.teacher_credentials;
