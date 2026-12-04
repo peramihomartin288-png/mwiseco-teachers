@@ -468,18 +468,33 @@ async function handleChatMessages(body: Record<string, unknown>, profileId: stri
     ? "&created_at=lt." + encodeURIComponent(before)
     : "";
   const messages = await rows(
-    "chat_messages?select=id,conversation_id,sender_profile_id,body,reply_to_id,created_at,edited_at,deleted_at&conversation_id=eq." +
+    "chat_messages?select=id,conversation_id,sender_profile_id,body,reply_to_id,created_at,edited_at,deleted_at,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,forwarded_from_id&conversation_id=eq." +
     encodeURIComponent(conversationId) + beforeFilter + "&order=created_at.desc&limit=" + limit,
   );
+  const messageIds = messages.map((message) => String(message.id));
   const senderIds = [...new Set(messages.map((message) => String(message.sender_profile_id)))];
-  const senders = senderIds.length
-    ? await rows("profiles?select=id,full_name&id=" + inFilter(senderIds))
-    : [];
-  return json({ messages: messages.reverse().map((message) => ({
-    ...message,
-    sender_name: senders.find((sender) => String(sender.id) === String(message.sender_profile_id))?.full_name ?? "Mwalimu",
-    body: message.deleted_at ? "Ujumbe umefutwa" : message.body,
-  })) });
+  const [senders, reactions, pins] = await Promise.all([
+    senderIds.length ? rows("profiles?select=id,full_name&id=" + inFilter(senderIds)) : Promise.resolve([]),
+    messageIds.length ? rows("chat_message_reactions?select=message_id,profile_id,emoji&message_id=" + inFilter(messageIds)) : Promise.resolve([]),
+    rows("chat_pinned_messages?select=message_id,created_at&conversation_id=eq." + encodeURIComponent(conversationId)),
+  ]);
+  const enriched = await Promise.all(messages.reverse().map(async (message) => {
+    const messageReactions = reactions.filter((reaction) => String(reaction.message_id) === String(message.id));
+    const reactionSummary = CHAT_REACTIONS.map((emoji) => {
+      const matches = messageReactions.filter((reaction) => reaction.emoji === emoji);
+      return { emoji, count: matches.length, reacted_by_me: matches.some((reaction) => String(reaction.profile_id) === profileId) };
+    }).filter((reaction) => reaction.count > 0);
+    const attachmentUrl = message.attachment_path ? await signedChatAttachment(String(message.attachment_path)) : null;
+    return {
+      ...message,
+      sender_name: senders.find((sender) => String(sender.id) === String(message.sender_profile_id))?.full_name ?? "Mwalimu",
+      body: message.deleted_at ? "Ujumbe umefutwa" : message.body,
+      attachment_url: attachmentUrl,
+      reactions: reactionSummary,
+      is_pinned: pins.some((pin) => String(pin.message_id) === String(message.id)),
+    };
+  }));
+  return json({ messages: enriched, pinned: pins });
 }
 
 async function handleSendChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
