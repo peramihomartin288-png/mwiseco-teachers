@@ -192,28 +192,67 @@ function inFilter(values: string[]): string {
 }
 
 
-async function sendPush(ownerType: "teacher" | "secretary", payload: Record<string, unknown>, profileId?: string) {
-  if (!VAPID_SUBJECT || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return
+type PushDeliveryResult = {
+  configured: boolean
+  subscriptions: number
+  sent: number
+  failed: number
+  expired: number
+}
+
+function vapidConfigurationIsValid(): boolean {
+  if (!VAPID_SUBJECT || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return false
+  try {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function sendPush(ownerType: "teacher" | "secretary", payload: Record<string, unknown>, profileId?: string): Promise<PushDeliveryResult> {
+  if (!vapidConfigurationIsValid()) return { configured: false, subscriptions: 0, sent: 0, failed: 0, expired: 0 }
   const filters = ownerType === "teacher"
     ? "owner_type=eq.teacher&owner_profile_id=eq." + encodeURIComponent(profileId ?? "")
     : "owner_type=eq.secretary&owner_email=eq." + encodeURIComponent(SECRETARY_EMAIL)
   const subscriptions = await rows("staff_push_subscriptions?select=id,endpoint,p256dh,auth&" + filters)
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
-  await Promise.allSettled(subscriptions.map(async (item) => {
+  const outcomes = await Promise.all(subscriptions.map(async (item) => {
     try {
       await webpush.sendNotification(
         { endpoint: item.endpoint, keys: { p256dh: item.p256dh, auth: item.auth } },
         JSON.stringify(payload),
       )
+      return "sent"
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode ?? 0)
       if (status === 404 || status === 410) {
         await db("staff_push_subscriptions?id=eq." + encodeURIComponent(item.id), { method: "DELETE" })
-      } else {
-        console.error("Staff push delivery failed", status)
+        return "expired"
       }
+      console.error("Staff push delivery failed", status)
+      return "failed"
     }
   }))
+  return {
+    configured: true,
+    subscriptions: subscriptions.length,
+    sent: outcomes.filter((item) => item === "sent").length,
+    failed: outcomes.filter((item) => item === "failed").length,
+    expired: outcomes.filter((item) => item === "expired").length,
+  }
+}
+
+async function handlePushTest(profileId: string): Promise<Response> {
+  const result = await sendPush("teacher", {
+    title: "MWISECO Teachers",
+    body: "Arifa za simu zimeunganishwa kikamilifu kwenye kifaa hiki.",
+    url: "/taarifa",
+    tag: "mwiseco-push-test",
+  }, profileId)
+  if (!result.configured) return json({ error: "Mipangilio ya VAPID haijakamilika au si sahihi.", ...result }, 503)
+  if (result.subscriptions === 0) return json({ error: "Kifaa hiki hakijasajiliwa kupokea arifa.", ...result }, 409)
+  if (result.sent === 0) return json({ error: "Arifa ya majaribio haikutumwa. Hakiki VAPID key na subscription.", ...result }, 502)
+  return json({ ok: true, ...result })
 }
 
 async function notifySecretary(title: string, message: string, eventType: string, payload: Record<string, unknown>) {
@@ -1668,6 +1707,11 @@ Deno.serve(async (req: Request) => {
     if (action === "read_staff_message") return await handleReadStaffMessage(body, session.profileId)
     if (action === "read_staff_notification") return await handleStaffNotificationRead(body, session.profileId)
     if (action === "read_notification") return await handleReadNotification(body, session.profileId)
+    if (action === "push_config") {
+      const configured = vapidConfigurationIsValid()
+      return json({ configured, publicKey: configured ? VAPID_PUBLIC_KEY : "" })
+    }
+    if (action === "push_test") return await handlePushTest(session.profileId)
     if (action === "push_subscribe") return await handlePushSubscription(body, session.profileId)
     if (action === "push_unsubscribe") return await handlePushUnsubscribe(body, session.profileId)
     if (action === "teaching_preferences") return await handleTeachingPreferences(session.profileId)
