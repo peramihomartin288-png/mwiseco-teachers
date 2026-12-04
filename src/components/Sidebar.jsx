@@ -4,7 +4,6 @@ import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
   const navItems = [
-    { path: '/', label: 'Karibu', icon: '🏠' },
     { path: '/dashboard', label: 'Dashibodi', icon: '📊' },
     { path: '/maombi', label: 'Smart Markbook', icon: '📝' },
     { path: '/wanafunzi-wa-somo', label: 'Wanafunzi wa Somo', icon: '👥' },
@@ -15,16 +14,13 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
     { path: '/settings', label: 'Settings', icon: '⚙️' },
   ]
-  if (teacherHasElectiveSubject(teacher)) navItems.splice(5, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' })
+  if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' })
 
   return (
     <>
       <div className={`backdrop ${isOpen ? 'open' : ''}`} onClick={closeSidebar}></div>
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-        <div className="sidebar-header">
-          <img src={logoImg} alt="Logo" />
-          <span>MWISECO</span>
-        </div>
+        <div className="sidebar-header"><img src={logoImg} alt="Logo" /><span>MWISECO</span></div>
         <nav className="sidebar-nav">
           {navItems.map(item => (
             <NavLink key={item.path} to={item.path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
@@ -32,9 +28,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <button className="secondary small" onClick={onLogout} style={{ width: '100%' }}>Toka Kwenye Mfumo</button>
-        </div>
+        <div className="sidebar-footer"><button className="secondary small" onClick={onLogout} style={{width:'100%'}}>Toka Kwenye Mfumo</button></div>
       </aside>
     </>
   )
