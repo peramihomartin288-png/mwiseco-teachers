@@ -526,6 +526,191 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
   return json({ message: saved });
 }
 
+
+const CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "🙏", "🎉"];
+const CHAT_ALLOWED_MIME = new Set([
+  "image/jpeg", "image/png", "image/webp", "application/pdf", "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/plain", "audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav",
+]);
+
+function safeChatFilename(value: string): string {
+  const cleaned = value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 100);
+  return cleaned || "attachment";
+}
+
+async function signedChatAttachment(path: string): Promise<string | null> {
+  const response = await fetch(SUPABASE_URL.replace(/\/$/, "") +
+    "/storage/v1/object/sign/teacher-chat-private/" +
+    path.split("/").map(encodeURIComponent).join("/"), {
+      method: "POST",
+      headers: serviceHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ expiresIn: 3600 }),
+    });
+  if (!response.ok) {
+    console.error("Chat signed URL failed", response.status, (await response.text()).slice(0, 200));
+    return null;
+  }
+  const result = await response.json();
+  const signed = String(result.signedURL ?? result.signedUrl ?? "");
+  return signed.startsWith("http") ? signed : SUPABASE_URL.replace(/\/$/, "") + "/storage/v1" + signed;
+}
+
+async function handleEditChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const messageId = String(body.messageId ?? "");
+  const text = String(body.message ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(messageId) || !text || text.length > 4000) {
+    return json({ error: "Ujumbe au kitambulisho si sahihi." }, 400);
+  }
+  const found = await rows("chat_messages?select=id,conversation_id,sender_profile_id,created_at,deleted_at,message_type&id=eq." +
+    encodeURIComponent(messageId) + "&limit=1");
+  const message = found[0];
+  if (!message || String(message.sender_profile_id) !== profileId || message.deleted_at) {
+    return json({ error: "Unaweza kuhariri ujumbe wako pekee." }, 403);
+  }
+  if (message.message_type !== "text" || Date.now() - Date.parse(message.created_at) > 15 * 60 * 1000) {
+    return json({ error: "Ujumbe wa maandishi unaweza kuhaririwa ndani ya dakika 15." }, 400);
+  }
+  if (!await requireChatMembership(String(message.conversation_id), profileId)) return json({ error: "Huna ruhusa." }, 403);
+  const updated = await write("chat_messages?id=eq." + encodeURIComponent(messageId) + "&select=id,body,edited_at",
+    "PATCH", { body: text, edited_at: new Date().toISOString() }, "return=representation");
+  return json({ message: Array.isArray(updated) ? updated[0] : updated });
+}
+
+async function handleDeleteChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const messageId = String(body.messageId ?? "");
+  const found = await rows("chat_messages?select=id,conversation_id,sender_profile_id,deleted_at&id=eq." +
+    encodeURIComponent(messageId) + "&limit=1");
+  const message = found[0];
+  if (!message || String(message.sender_profile_id) !== profileId || message.deleted_at) {
+    return json({ error: "Unaweza kufuta ujumbe wako pekee." }, 403);
+  }
+  if (!await requireChatMembership(String(message.conversation_id), profileId)) return json({ error: "Huna ruhusa." }, 403);
+  await write("chat_messages?id=eq." + encodeURIComponent(messageId), "PATCH", {
+    body: "Ujumbe umefutwa",
+    deleted_at: new Date().toISOString(),
+    attachment_path: null,
+    attachment_name: null,
+    attachment_mime: null,
+    attachment_size: null,
+  });
+  return json({ ok: true });
+}
+
+async function handleChatReaction(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const messageId = String(body.messageId ?? "");
+  const emoji = String(body.emoji ?? "");
+  if (!CHAT_REACTIONS.includes(emoji)) return json({ error: "Reaction hairuhusiwi." }, 400);
+  const found = await rows("chat_messages?select=id,conversation_id&id=eq." + encodeURIComponent(messageId) + "&limit=1");
+  const message = found[0];
+  if (!message || !await requireChatMembership(String(message.conversation_id), profileId)) return json({ error: "Huna ruhusa." }, 403);
+  const existing = await rows("chat_message_reactions?select=id&message_id=eq." + encodeURIComponent(messageId) +
+    "&profile_id=eq." + encodeURIComponent(profileId) + "&emoji=eq." + encodeURIComponent(emoji) + "&limit=1");
+  if (existing.length) {
+    await db("chat_message_reactions?id=eq." + encodeURIComponent(existing[0].id), { method: "DELETE" });
+    return json({ ok: true, active: false });
+  }
+  await write("chat_message_reactions", "POST", { message_id: messageId, profile_id: profileId, emoji });
+  return json({ ok: true, active: true });
+}
+
+async function handlePinChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const messageId = String(body.messageId ?? "");
+  const pin = body.pin !== false;
+  const found = await rows("chat_messages?select=id,conversation_id&id=eq." + encodeURIComponent(messageId) + "&limit=1");
+  const message = found[0];
+  if (!message || !await requireChatMembership(String(message.conversation_id), profileId)) return json({ error: "Huna ruhusa." }, 403);
+  const membership = await requireChatMembership(String(message.conversation_id), profileId);
+  if (pin) {
+    await write("chat_pinned_messages?on_conflict=conversation_id,message_id", "POST", {
+      conversation_id: message.conversation_id, message_id: messageId, pinned_by: profileId,
+    }, "resolution=merge-duplicates,return=minimal");
+  } else {
+    await db("chat_pinned_messages?conversation_id=eq." + encodeURIComponent(String(message.conversation_id)) +
+      "&message_id=eq." + encodeURIComponent(messageId), { method: "DELETE" });
+  }
+  return json({ ok: true, role: membership?.participant_role });
+}
+
+async function handleSearchChat(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  const term = String(body.query ?? "").trim().slice(0, 80);
+  if (term.length < 2) return json({ messages: [] });
+  if (!await requireChatMembership(conversationId, profileId)) return json({ error: "Huna ruhusa." }, 403);
+  const matches = await rows("chat_messages?select=id,conversation_id,sender_profile_id,body,created_at,deleted_at&conversation_id=eq." +
+    encodeURIComponent(conversationId) + "&body=ilike." + encodeURIComponent("*" + term.replace(/[,*()]/g, "") + "*") +
+    "&deleted_at=is.null&order=created_at.desc&limit=40");
+  return json({ messages: matches.reverse() });
+}
+
+async function handleForwardChatMessage(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const messageId = String(body.messageId ?? "");
+  const targetConversationId = String(body.targetConversationId ?? "");
+  const originalRows = await rows("chat_messages?select=id,conversation_id,body,message_type,attachment_path,attachment_name,attachment_mime,attachment_size,deleted_at&id=eq." +
+    encodeURIComponent(messageId) + "&limit=1");
+  const original = originalRows[0];
+  if (!original || original.deleted_at || !await requireChatMembership(String(original.conversation_id), profileId)) {
+    return json({ error: "Ujumbe wa ku-forward haupatikani." }, 404);
+  }
+  if (!await requireChatMembership(targetConversationId, profileId)) return json({ error: "Huna ruhusa kwenye chat lengwa." }, 403);
+  const inserted = await write("chat_messages", "POST", {
+    conversation_id: targetConversationId,
+    sender_profile_id: profileId,
+    body: original.body,
+    message_type: original.message_type,
+    attachment_path: original.attachment_path,
+    attachment_name: original.attachment_name,
+    attachment_mime: original.attachment_mime,
+    attachment_size: original.attachment_size,
+    forwarded_from_id: original.id,
+  }, "return=representation");
+  return json({ message: Array.isArray(inserted) ? inserted[0] : inserted });
+}
+
+async function handleUploadChatAttachment(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const conversationId = String(body.conversationId ?? "");
+  if (!await requireChatMembership(conversationId, profileId)) return json({ error: "Huna ruhusa kwenye chat hii." }, 403);
+  const mime = String(body.mimeType ?? "").toLowerCase().split(";")[0].trim();
+  const filename = safeChatFilename(String(body.filename ?? "attachment"));
+  const encoded = String(body.base64 ?? "");
+  if (!CHAT_ALLOWED_MIME.has(mime)) return json({ error: "Aina hii ya faili hairuhusiwi." }, 400);
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length > 14_000_000) return json({ error: "Faili si sahihi au ni kubwa mno." }, 400);
+  const raw = atob(encoded);
+  if (!raw.length || raw.length > 10 * 1024 * 1024) return json({ error: "Faili lisizidi MB 10." }, 400);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const extension = filename.includes(".") ? filename.split(".").pop()!.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "bin";
+  const objectPath = conversationId + "/" + profileId + "/" + crypto.randomUUID() + "." + extension;
+  const upload = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/teacher-chat-private/" +
+    objectPath.split("/").map(encodeURIComponent).join("/"), {
+      method: "POST",
+      headers: serviceHeaders({ "Content-Type": mime, "x-upsert": "false" }),
+      body: bytes,
+    });
+  if (!upload.ok) {
+    console.error("Chat attachment upload failed", upload.status, (await upload.text()).slice(0, 250));
+    return json({ error: "Faili halikuweza kuhifadhiwa. Jaribu tena." }, 500);
+  }
+  const messageType = mime.startsWith("image/") ? "image" : mime.startsWith("audio/") ? "audio" : "file";
+  const caption = String(body.caption ?? "").trim().slice(0, 500);
+  const inserted = await write("chat_messages", "POST", {
+    conversation_id: conversationId,
+    sender_profile_id: profileId,
+    body: caption || filename,
+    message_type: messageType,
+    attachment_path: objectPath,
+    attachment_name: filename,
+    attachment_mime: mime,
+    attachment_size: raw.length,
+  }, "return=representation");
+  const saved = Array.isArray(inserted) ? inserted[0] : inserted;
+  const url = await signedChatAttachment(objectPath);
+  return json({ message: { ...saved, attachment_url: url } });
+}
+
 async function handleMarkChatRead(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const conversationId = String(body.conversationId ?? "");
   const membership = await requireChatMembership(conversationId, profileId);
@@ -1230,6 +1415,13 @@ Deno.serve(async (req: Request) => {
     if (action === "create_chat_group") return await handleCreateChatGroup(body, session.profileId)
     if (action === "chat_messages") return await handleChatMessages(body, session.profileId)
     if (action === "send_chat_message") return await handleSendChatMessage(body, session.profileId)
+    if (action === "edit_chat_message") return await handleEditChatMessage(body, session.profileId)
+    if (action === "delete_chat_message") return await handleDeleteChatMessage(body, session.profileId)
+    if (action === "react_chat_message") return await handleChatReaction(body, session.profileId)
+    if (action === "pin_chat_message") return await handlePinChatMessage(body, session.profileId)
+    if (action === "search_chat_messages") return await handleSearchChat(body, session.profileId)
+    if (action === "forward_chat_message") return await handleForwardChatMessage(body, session.profileId)
+    if (action === "upload_chat_attachment") return await handleUploadChatAttachment(body, session.profileId)
     if (action === "mark_chat_read") return await handleMarkChatRead(body, session.profileId)
     if (action === "staff_messages") return await handleStaffMessages(session.profileId)
     if (action === "send_staff_message") return await handleSendStaffMessage(body, session.profileId)
