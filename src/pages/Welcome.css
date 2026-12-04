@@ -100,3 +100,5 @@
   .welcome-stat:last-child { grid-column: 1 / -1; }
   .teacher-identity { align-items: flex-start; }
 }
+
+/* Build fix: keep the welcome and PIN styles in the page-local stylesheet. */
