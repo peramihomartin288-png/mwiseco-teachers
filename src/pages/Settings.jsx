@@ -71,7 +71,7 @@ export default function Settings() {
 
   async function savePin(event) {
     event.preventDefault(); setError(''); setNotice('')
-    if (!/^\\d{4}$/.test(currentPin) || !/^\\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
+    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
     if (newPin !== confirmPin) { setError('PIN mpya na uthibitisho wake havifanani.'); return }
     if (currentPin === newPin) { setError('PIN mpya lazima iwe tofauti na ya sasa.'); return }
     setSavingPin(true)
@@ -137,9 +137,9 @@ export default function Settings() {
         <h3>Badilisha PIN</h3>
         <p className="muted">Thibitisha PIN yako ya sasa kabla ya kuweka PIN mpya ya tarakimu nne.</p>
         <form className="edit-form" onSubmit={savePin}>
-          <label>PIN ya Sasa<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
-          <label>PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
-          <label>Thibitisha PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\\D/g,'').slice(0,4))} required /></label>
+          <label>PIN ya Sasa<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
+          <label>PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
+          <label>Thibitisha PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
           <button className="btn-primary" type="submit" disabled={savingPin}>{savingPin ? 'Inabadilisha…' : 'Badilisha PIN'}</button>
         </form>
       </section>

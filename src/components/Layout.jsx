@@ -28,36 +28,43 @@ export default function Layout({ teacher, token, onLogout }) {
 
   useEffect(() => { refresh() }, [refresh])
 
-  // Sasisha muda kila mtu anapofanya kitu (kubonyeza, kusogeza, n.k.)
+  // Rekodi shughuli za kweli za mtumiaji; usiongeze muda kwa timer ya nyuma.
   useEffect(() => {
+    let lastSavedAt = 0
     const updateActivity = () => {
-      const saved = localStorage.getItem(SESSION_KEY)
-      if (saved) {
+      const now = Date.now()
+      // Zuia localStorage kuandikwa mara nyingi sana wakati wa scroll/mouse movement.
+      if (now - lastSavedAt < 5000) return
+      lastSavedAt = now
+      try {
+        const saved = localStorage.getItem(SESSION_KEY)
+        if (!saved) return
         const parsed = JSON.parse(saved)
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ ...parsed, lastActive: Date.now() }))
+        if (parsed?.data?.token) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({ ...parsed, lastActive: now }))
+        }
+      } catch {
+        localStorage.removeItem(SESSION_KEY)
       }
     }
 
-    // Sasisha kila sekunde 30 ikiwa bado anatumia
-    const interval = setInterval(updateActivity, 30 * 1000)
-    
-    // Sasisha pia anapogusa/bonyeza
-    window.addEventListener('mousemove', updateActivity)
+    window.addEventListener('pointerdown', updateActivity, { passive: true })
     window.addEventListener('keydown', updateActivity)
-    window.addEventListener('touchstart', updateActivity)
+    window.addEventListener('touchstart', updateActivity, { passive: true })
+    window.addEventListener('scroll', updateActivity, { passive: true })
 
     return () => {
-      clearInterval(interval)
-      window.removeEventListener('mousemove', updateActivity)
+      window.removeEventListener('pointerdown', updateActivity)
       window.removeEventListener('keydown', updateActivity)
       window.removeEventListener('touchstart', updateActivity)
+      window.removeEventListener('scroll', updateActivity)
     }
   }, [])
 
   return (
     <div className="app-layout">
       <Sidebar isOpen={isSidebarOpen} closeSidebar={() => setIsSidebarOpen(false)} onLogout={onLogout} teacher={currentTeacher} />
-      
+
       <div className="main-wrapper">
         <header className="topbar">
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>☰</button>

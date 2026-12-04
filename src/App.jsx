@@ -24,14 +24,20 @@ function Login({ onLogin }) {
   const [pin, setPin] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  
+
   async function submit(e) {
-    e.preventDefault(); setError(''); setBusy(true)
+    e.preventDefault()
+    setError('')
+    if (!/^\d{4}$/.test(pin)) {
+      setError('PIN lazima iwe na tarakimu nne.')
+      return
+    }
+    setBusy(true)
     try { await onLogin(pin) }
     catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  
+
   return (
     <main className="login-shell">
       <section className="login-card">
@@ -40,10 +46,10 @@ function Login({ onLogin }) {
         <p className="muted">Weka PIN yako ili kuingia kwenye mfumo.</p>
         <form onSubmit={submit} className="stack">
           <label>PIN ya mwalimu
-            <input value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,12))} type="password" inputMode="numeric" autoFocus required placeholder="Weka PIN yako"/>
+            <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} pattern="[0-9]{4}" autoFocus required placeholder="Weka PIN yako" />
           </label>
           {error && <p className="alert error">{error}</p>}
-          <button disabled={busy || !isSupabaseConfigured}>{busy ? 'Inaingia…' : 'Ingia kwenye mfumo'}</button>
+          <button disabled={busy || pin.length !== 4 || !isSupabaseConfigured}>{busy ? 'Inaingia…' : 'Ingia kwenye mfumo'}</button>
           {!isSupabaseConfigured && <p className="alert warning">Weka mipangilio ya Supabase kwenye .env.local</p>}
         </form>
       </section>
@@ -55,36 +61,46 @@ export default function App() {
   const [session, setSession] = useState(null)
   const [checking, setChecking] = useState(true)
 
-  // Angalia kama kuna session iliyohifadhiwa na ikiwa haijapita muda
+  // Rejesha session tu ikiwa token, mwalimu na muda wake ni halali.
   useEffect(() => {
     const saved = localStorage.getItem(SESSION_KEY)
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
-        const now = Date.now()
-        if (parsed.lastActive && (now - parsed.lastActive < TIMEOUT_MS)) {
-          setSession(parsed.data)
-          localStorage.setItem(SESSION_KEY, JSON.stringify({ ...parsed, lastActive: now }))
-        } else {
-          localStorage.removeItem(SESSION_KEY)
-        }
-      } catch (e) {
+        const lastActive = Number(parsed?.lastActive)
+        const age = Date.now() - lastActive
+        const validSession = typeof parsed?.data?.token === 'string'
+          && parsed.data.token.length > 0
+          && parsed.data.teacher
+          && Number.isFinite(lastActive)
+          && age >= 0
+          && age < TIMEOUT_MS
+
+        if (validSession) setSession(parsed.data)
+        else localStorage.removeItem(SESSION_KEY)
+      } catch {
         localStorage.removeItem(SESSION_KEY)
       }
     }
     setChecking(false)
   }, [])
 
-  // Angalia muda kila sekunde
+  // Funga session mara moja muda wa kutokuwa na shughuli unapofika dakika 15.
   useEffect(() => {
     if (!session) return
     const interval = setInterval(() => {
-      const saved = localStorage.getItem(SESSION_KEY)
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Date.now() - parsed.lastActive >= TIMEOUT_MS) {
+      try {
+        const saved = localStorage.getItem(SESSION_KEY)
+        if (!saved) {
           logout()
+          return
         }
+        const parsed = JSON.parse(saved)
+        const lastActive = Number(parsed?.lastActive)
+        const age = Date.now() - lastActive
+        if (!Number.isFinite(lastActive) || age < 0 || age >= TIMEOUT_MS) logout()
+      } catch {
+        logout()
       }
     }, 1000)
     return () => clearInterval(interval)
@@ -96,16 +112,16 @@ export default function App() {
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
     setSession(next)
   }
-  
+
   async function logout() {
-    try { 
-      if (session?.token) await teacherApi.logout(session.token) 
+    try {
+      if (session?.token) await teacherApi.logout(session.token)
     } finally {
       localStorage.removeItem(SESSION_KEY)
       setSession(null)
     }
   }
-  
+
   if (checking) return <div style={{display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#000', color: '#fff'}}>Inapakia…</div>
 
   // Kama hana session, mpe Login tu (hakuna routes za ndani)

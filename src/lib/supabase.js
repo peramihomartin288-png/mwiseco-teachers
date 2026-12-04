@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.SUPABASE_URL
-const publishableKey = import.meta.env.SUPABASE_PUBLISHABLE_KEY
+// Hizi ni taarifa za public client pekee; service-role/secret key hubaki Edge Function.
+const url = import.meta.env.VITE_SUPABASE_URL
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
 export const isSupabaseConfigured = Boolean(url && publishableKey)
 

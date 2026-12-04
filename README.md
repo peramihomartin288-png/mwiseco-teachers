@@ -5,9 +5,9 @@ React 19 + Vite 8 teacher portal for Mwisho wa Shamba Secondary School.
 ## Local setup
 1. Install Node.js 20.19+ or 22.12+.
 2. Copy `.env.example` to `.env.local`.
-3. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Vite is configured to expose only the `SUPABASE_` prefix.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Vite exposes only variables with the `VITE_` prefix.
 4. Run `npm install`, then `npm run dev`.
-5. Never place a Supabase secret/service-role key in browser environment variables.
+5. Never put a Supabase secret/service-role key in a `VITE_*` variable or browser environment. Keep it only in the server-side Edge Function secrets.
 
 ## GitHub Actions secrets
 The deployment workflow expects these repository secrets:
@@ -16,7 +16,7 @@ The deployment workflow expects these repository secrets:
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`
 
-The Supabase URL and publishable key are public client configuration and are embedded into the static frontend during build. Never use a Supabase service-role key here.
+The Supabase URL and publishable key are public client configuration and are embedded into the static frontend during build. The workflow maps the existing GitHub secrets to `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never use a Supabase service-role/secret key here.
 
 ## Current application
 - Teacher PIN login screen.
