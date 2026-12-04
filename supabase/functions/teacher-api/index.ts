@@ -471,8 +471,13 @@ async function handleChatMessages(body: Record<string, unknown>, profileId: stri
     "chat_messages?select=id,conversation_id,sender_profile_id,body,reply_to_id,created_at,edited_at,deleted_at&conversation_id=eq." +
     encodeURIComponent(conversationId) + beforeFilter + "&order=created_at.desc&limit=" + limit,
   );
+  const senderIds = [...new Set(messages.map((message) => String(message.sender_profile_id)))];
+  const senders = senderIds.length
+    ? await rows("profiles?select=id,full_name&id=" + inFilter(senderIds))
+    : [];
   return json({ messages: messages.reverse().map((message) => ({
     ...message,
+    sender_name: senders.find((sender) => String(sender.id) === String(message.sender_profile_id))?.full_name ?? "Mwalimu",
     body: message.deleted_at ? "Ujumbe umefutwa" : message.body,
   })) });
 }
