@@ -337,7 +337,7 @@ async function handleChatPeople(profileId: string): Promise<Response> {
   const ids = [...new Set(credentials.map((item) => String(item.profile_id)).filter((id) => id !== profileId))];
   if (!ids.length) return json({ people: [] });
   const people = await rows(
-    "profiles?select=id,full_name,role,subject,image_url& id=in." + inFilter(ids).slice(3) + "&order=full_name.asc",
+    "profiles?select=id,full_name,role,subject,image_url&id=in." + inFilter(ids).slice(3) + "&order=full_name.asc",
   );
   return json({ people });
 }
@@ -485,7 +485,7 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
   if (!membership) return json({ error: "Huna ruhusa ya kutuma ujumbe kwenye mazungumzo haya." }, 403);
   const replyToId = body.replyToId ? String(body.replyToId) : null;
   if (replyToId) {
-    const parent = await rows("chat_messages?select=id& id=eq." + encodeURIComponent(replyToId) +
+    const parent = await rows("chat_messages?select=id&id=eq." + encodeURIComponent(replyToId) +
       "&conversation_id=eq." + encodeURIComponent(conversationId) + "&limit=1");
     if (!parent.length) return json({ error: "Ujumbe unaojibiwa haupatikani kwenye mazungumzo haya." }, 400);
   }
