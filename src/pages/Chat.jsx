@@ -110,7 +110,7 @@ export default function Chat() {
 
   async function sendFile(file, caption = '') {
     if (!file || !selected?.id) return
-    if (file.size > 10 * 1024 * 1024) { setError('Faili lisizidi MB 10.'); return }
+    if (file.size > 4 * 1024 * 1024) { setError('Kwa sasa faili lisizidi MB 4 ili litumwe vizuri hata kwenye mtandao wa simu.'); return }
     setBusy(true)
     setError('')
     try {
@@ -156,6 +156,22 @@ export default function Chat() {
     setReplyTo(null)
     setMessage(item.body)
     inputRef.current?.focus()
+  }
+
+  async function deleteMessage(item) {
+    if (!window.confirm('Una uhakika unataka kufuta ujumbe huu?')) return
+    try {
+      await teacherApi.deleteChatMessage(token, item.id)
+      await loadMessages(selected.id)
+    } catch (err) { setError(err.message || 'Ujumbe haukufutika.') }
+  }
+
+  async function forwardMessage(item, targetConversationId) {
+    if (!targetConversationId) return
+    try {
+      await teacherApi.forwardChatMessage(token, item.id, targetConversationId)
+      await loadConversations()
+    } catch (err) { setError(err.message || 'Ujumbe haukuweza kusambazwa.') }
   }
 
   async function startVoiceRecording() {
@@ -317,6 +333,7 @@ export default function Chat() {
           </header>
           <div className="chat-thread-body">
             <div className="chat-privacy-note"><span>🔒</span> Mazungumzo haya ni kwa washiriki wa chat hii pekee.</div>
+            {messages.some(item => item.is_pinned) && <div className="chat-pinned-banner">📌 Ujumbe uliobandikwa: {messages.find(item => item.is_pinned)?.body}</div>}
             {searchResults.length > 0 && <div className="chat-search-results"><strong>Matokeo ya utafutaji: {searchResults.length}</strong>{searchResults.map(hit => <button key={hit.id} onClick={() => setMessageSearch('')}>{hit.body}</button>)}</div>}
             {messages.map(item => {
               const own = item.sender_profile_id === teacher?.id
@@ -336,8 +353,8 @@ export default function Chat() {
                     <button title="Jibu" onClick={() => { setReplyTo(item); setEditingId(null); inputRef.current?.focus() }}>↩</button>
                     <button title={item.is_pinned ? 'Ondoa pin' : 'Bandika'} onClick={() => togglePin(item)}>📌</button>
                     {own && item.message_type === 'text' && !item.deleted_at && <button title="Hariri" onClick={() => startEdit(item)}>✎</button>}
-                    {own && !item.deleted_at && <button title="Futa" onClick={async () => { if (window.confirm('Una uhakika unataka kufuta ujumbe huu?')) { await teacherApi.deleteChatMessage(token, item.id); await loadMessages(selected.id) } }}>🗑</button>}
-                    <select title="Forward" defaultValue="" onChange={async event => { if (event.target.value) { await teacherApi.forwardChatMessage(token, item.id, event.target.value); await loadConversations(); event.target.value = '' } }}>
+                    {own && !item.deleted_at && <button title="Futa" onClick={() => deleteMessage(item)}>🗑</button>}
+                    <select title="Forward" defaultValue="" onChange={event => { forwardMessage(item, event.target.value); event.target.value = '' }}>
                       <option value="">↗</option>{conversations.filter(chat => chat.id !== selected.id).map(chat => <option key={chat.id} value={chat.id}>{chat.display_title}</option>)}
                     </select>
                   </div>
