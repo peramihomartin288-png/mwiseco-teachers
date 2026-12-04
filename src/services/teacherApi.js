@@ -67,5 +67,9 @@ export const teacherApi = {
   pinChatMessage: (token, messageId, pin = true) => callTeacherFunction({ action: 'pin_chat_message', messageId, pin }, token),
   searchChatMessages: (token, conversationId, query) => callTeacherFunction({ action: 'search_chat_messages', conversationId, query }, token),
   forwardChatMessage: (token, messageId, targetConversationId) => callTeacherFunction({ action: 'forward_chat_message', messageId, targetConversationId }, token),
+  pushConfig: (token) => callTeacherFunction({ action: 'push_config' }, token),
+  pushSubscribe: (token, subscription) => callTeacherFunction({ action: 'push_subscribe', subscription, userAgent: navigator.userAgent }, token),
+  pushUnsubscribe: (token, endpoint) => callTeacherFunction({ action: 'push_unsubscribe', endpoint }, token),
+  pushTest: (token) => callTeacherFunction({ action: 'push_test' }, token),
   uploadChatAttachment: (token, conversationId, filename, mimeType, base64, caption = '') => callTeacherFunction({ action: 'upload_chat_attachment', conversationId, filename, mimeType, base64, caption }, token),
 }

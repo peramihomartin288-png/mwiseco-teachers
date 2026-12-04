@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mwiseco-teachers-shell-v1';
+const CACHE_NAME = 'mwiseco-teachers-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-icon.svg'];
 const API_PREFIXES = [
   '/rest/v1/',
@@ -62,3 +62,42 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+self.addEventListener('push', (event) => {
+  let payload = {}
+  try {
+    payload = event.data ? event.data.json() : {}
+  } catch {
+    payload = { body: event.data?.text() || '' }
+  }
+  const title = String(payload.title || 'MWISECO Teachers').slice(0, 120)
+  const body = String(payload.body || 'Una ujumbe au taarifa mpya.').slice(0, 300)
+  const targetPath = String(payload.url || '/taarifa')
+  const safeUrl = targetPath.startsWith('/') && !targetPath.startsWith('//')
+    ? targetPath
+    : '/taarifa'
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: '/pwa-icon.svg',
+    badge: '/pwa-icon.svg',
+    tag: String(payload.tag || 'mwiseco-teacher-notification').slice(0, 120),
+    renotify: false,
+    data: { url: safeUrl },
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const path = String(event.notification.data?.url || '/taarifa')
+  const target = new URL(path.startsWith('/') && !path.startsWith('//') ? path : '/taarifa', self.location.origin).href
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        await client.navigate(target)
+        return client.focus()
+      }
+    }
+    return self.clients.openWindow(target)
+  })())
+})

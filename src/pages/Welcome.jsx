@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import logoImg from '../assets/logo.png'
 import './Welcome.css'
+import PushNotificationSetup from '../components/PushNotificationSetup.jsx'
 
 function initials(name) {
   return String(name || 'Mwalimu').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M'
@@ -14,7 +15,7 @@ function greeting() {
   return 'Habari za jioni'
 }
 
-export default function Welcome({ teacher }) {
+export default function Welcome({ teacher, token }) {
   const [imageFailed, setImageFailed] = useState(false)
   const displayName = teacher?.full_name || 'Mwalimu'
   const imageUrl = teacher?.image_url || ''
@@ -40,6 +41,7 @@ export default function Welcome({ teacher }) {
           <div><span>VIKUNDI / VIDATO</span><strong>{forms.length ? forms.join(', ') : 'Havijapangwa'}</strong></div>
           <div><span>MASOMO</span><strong>{subjects.length ? subjects.join(', ') : 'Hayajapangwa'}</strong></div>
         </div>
+        <PushNotificationSetup token={token} />
         <Link to="/dashboard" className="gateway-enter-button">INGIA KWENYE MFUMO <span>→</span></Link>
         <p className="gateway-footer">Salama na karibu kuendelea na majukumu yako.</p>
       </section>
