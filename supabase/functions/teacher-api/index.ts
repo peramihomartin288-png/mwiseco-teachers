@@ -1421,6 +1421,24 @@ async function handleAcademicHub(profileId: string): Promise<Response> {
     rows("academic_lesson_plans?select=id,group_id,created_by,title,topic,objectives,content,lesson_date,duration_minutes,status,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
     rows("academic_assessments?select=id,group_id,created_by,title,assessment_type,instructions,due_at,max_score,status,created_at&group_id=" + inFilter(groupIds) + "&order=created_at.desc&limit=500"),
   ]);
+  const assessmentIds = assessments.map((item) => String(item.id));
+  const assessmentQuestions: any[] = [];
+  // Keep each REST query small enough for URL/proxy limits, and page through
+  // every question so large assessment groups do not silently lose answer rows.
+  const assessmentIdChunkSize = 40;
+  const questionPageSize = 1000;
+  for (let i = 0; i < assessmentIds.length; i += assessmentIdChunkSize) {
+    const chunk = assessmentIds.slice(i, i + assessmentIdChunkSize);
+    const basePath = "academic_assessment_questions?select=id,assessment_id,question_number,question_text,question_type,options,answer_key,marks&assessment_id=" + inFilter(chunk) + "&order=assessment_id.asc,question_number.asc";
+    for (let offset = 0; ; offset += questionPageSize) {
+      const page = await rows(basePath + "&limit=" + questionPageSize + "&offset=" + offset);
+      assessmentQuestions.push(...page);
+      if (page.length < questionPageSize) break;
+    }
+  }
+  for (const assessment of assessments) {
+    assessment.questions = assessmentQuestions.filter((question) => String(question.assessment_id) === String(assessment.id));
+  }
   const profileIds = [...new Set(members.map((item) => String(item.profile_id)))];
   const profiles = profileIds.length
     ? await rows("profiles?select=id,full_name,role,subject,image_url&id=" + inFilter(profileIds))
@@ -1513,15 +1531,47 @@ async function handleCreateAssessment(body: Record<string, unknown>, profileId: 
   const type = String(body.assessmentType ?? "");
   const instructions = String(body.instructions ?? "").trim().slice(0, 6000);
   const dueAt = String(body.dueAt ?? "").trim();
-  const maxScore = Number(body.maxScore ?? 100);
+  const questions = Array.isArray(body.questions) ? body.questions : [];
   if (title.length < 2 || title.length > 160 || !["quiz", "test", "exam", "assignment"].includes(type) ||
-      !Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 10000 ||
-      (dueAt && !Number.isFinite(Date.parse(dueAt)))) return json({ error: "Taarifa za tathmini si sahihi." }, 400);
-  const saved = await write("academic_assessments", "POST", {
-    group_id: groupId, created_by: profileId, title, assessment_type: type,
-    instructions, due_at: dueAt || null, max_score: maxScore, status: "published",
+      (dueAt && !Number.isFinite(Date.parse(dueAt))) || questions.length < 1 || questions.length > 200) {
+    return json({ error: "Taarifa za tathmini hazijakamilika. Ongeza angalau swali moja." }, 400);
+  }
+  const normalized: Array<{question_text:string;question_type:string;options:string[];answer_key:string;marks:number}> = [];
+  let totalMarks = 0;
+  for (const [index, raw] of questions.entries()) {
+    const item = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+    const questionText = String(item.questionText ?? "").trim();
+    const questionType = String(item.questionType ?? "");
+    const options = Array.isArray(item.options)
+      ? item.options.map((option) => String(option).trim()).filter(Boolean).slice(0, 6)
+      : [];
+    const answerKey = String(item.answerKey ?? "").trim();
+    const marks = Number(item.marks);
+    if (questionText.length < 2 || questionText.length > 3000 ||
+        !["multiple_choice", "short_answer", "true_false"].includes(questionType) ||
+        !Number.isFinite(marks) || marks <= 0 || marks > 1000 || answerKey.length > 3000) {
+      return json({ error: "Kuna taarifa zisizo sahihi kwenye swali " + (index + 1) + "." }, 400);
+    }
+    if (questionType === "multiple_choice" && (options.length < 2 || !options.includes(answerKey))) {
+      return json({ error: "Swali " + (index + 1) + " linahitaji chaguo 2 hadi 6 na jibu sahihi lichaguliwe." }, 400);
+    }
+    if (questionType === "true_false" && !["Kweli", "Si kweli"].includes(answerKey)) {
+      return json({ error: "Chagua jibu sahihi la swali " + (index + 1) + "." }, 400);
+    }
+    totalMarks += marks;
+    normalized.push({ question_text: questionText, question_type: questionType, options: questionType === "short_answer" ? [] : (questionType === "true_false" ? ["Kweli", "Si kweli"] : options), answer_key: answerKey, marks });
+  }
+  if (!Number.isFinite(totalMarks) || totalMarks <= 0 || totalMarks > 10000) {
+    return json({ error: "Jumla ya alama za maswali lazima iwe kati ya 0 na 10,000." }, 400);
+  }
+  const saved = await write("rpc/create_academic_assessment_with_questions", "POST", {
+    p_assessment: {
+      group_id: groupId, created_by: profileId, title, assessment_type: type,
+      instructions, due_at: dueAt || "", max_score: totalMarks,
+    },
+    p_questions: normalized,
   }, "return=representation");
-  return json({ assessment: Array.isArray(saved) ? saved[0] : saved });
+  return json(saved);
 }
 
 async function handleCreateAcademicNotice(body: Record<string, unknown>, profileId: string): Promise<Response> {
