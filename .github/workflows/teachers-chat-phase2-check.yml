@@ -1,6 +1,7 @@
 name: Teachers Chat Phase 2 Checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/teachers-chat-phase2
