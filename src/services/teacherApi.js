@@ -52,4 +52,11 @@ export const teacherApi = {
   chatMessages: (token, conversationId, limit = 50) => callTeacherFunction({ action: 'chat_messages', conversationId, limit }, token),
   sendChatMessage: (token, conversationId, message, replyToId = null) => callTeacherFunction({ action: 'send_chat_message', conversationId, message, replyToId }, token),
   markChatRead: (token, conversationId) => callTeacherFunction({ action: 'mark_chat_read', conversationId }, token),
+  editChatMessage: (token, messageId, message) => callTeacherFunction({ action: 'edit_chat_message', messageId, message }, token),
+  deleteChatMessage: (token, messageId) => callTeacherFunction({ action: 'delete_chat_message', messageId }, token),
+  reactChatMessage: (token, messageId, emoji) => callTeacherFunction({ action: 'react_chat_message', messageId, emoji }, token),
+  pinChatMessage: (token, messageId, pin = true) => callTeacherFunction({ action: 'pin_chat_message', messageId, pin }, token),
+  searchChatMessages: (token, conversationId, query) => callTeacherFunction({ action: 'search_chat_messages', conversationId, query }, token),
+  forwardChatMessage: (token, messageId, targetConversationId) => callTeacherFunction({ action: 'forward_chat_message', messageId, targetConversationId }, token),
+  uploadChatAttachment: (token, conversationId, filename, mimeType, base64, caption = '') => callTeacherFunction({ action: 'upload_chat_attachment', conversationId, filename, mimeType, base64, caption }, token),
 }
