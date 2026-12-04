@@ -71,21 +71,7 @@ function Login({ onLogin }) {
                 </span>
               ))}
             </div>
-            <input
-              id="teacher-pin"
-              className="pin-real-input"
-              value={pin}
-              onChange={handlePinChange}
-              type="password"
-              inputMode="numeric"
-              autoComplete="current-password"
-              maxLength={4}
-              pattern="[0-9]{4}"
-              autoFocus
-              required
-              aria-label="Ingiza PIN ya tarakimu nne"
-              disabled={busy}
-            />
+            <input id="teacher-pin" className="pin-real-input" value={pin} onChange={handlePinChange} type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} pattern="[0-9]{4}" autoFocus required aria-label="Ingiza PIN ya tarakimu nne" disabled={busy} />
           </div>
           <p className="pin-hint">{busy ? 'Inathibitisha PIN…' : 'Ingiza tarakimu nne. Mfumo utaingia moja kwa moja.'}</p>
           {error && <p className="alert error" role="alert">{error}</p>}
@@ -114,7 +100,6 @@ export default function App() {
           && Number.isFinite(lastActive)
           && age >= 0
           && age < TIMEOUT_MS
-
         if (validSession) setSession(parsed.data)
         else localStorage.removeItem(SESSION_KEY)
       } catch {
@@ -129,17 +114,12 @@ export default function App() {
     const interval = setInterval(() => {
       try {
         const saved = localStorage.getItem(SESSION_KEY)
-        if (!saved) {
-          logout()
-          return
-        }
+        if (!saved) { logout(); return }
         const parsed = JSON.parse(saved)
         const lastActive = Number(parsed?.lastActive)
         const age = Date.now() - lastActive
         if (!Number.isFinite(lastActive) || age < 0 || age >= TIMEOUT_MS) logout()
-      } catch {
-        logout()
-      }
+      } catch { logout() }
     }, 1000)
     return () => clearInterval(interval)
   }, [session])
@@ -161,27 +141,27 @@ export default function App() {
     }
   }
 
-  if (checking) return <div style={{display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center', background: '#000', color: '#fff'}}>Inapakia…</div>
+  if (checking) return <div style={{display:'flex',height:'100vh',justifyContent:'center',alignItems:'center',background:'#000',color:'#fff'}}>Inapakia…</div>
   if (!session?.token) return <Login onLogin={login} />
 
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<ProtectedRoute session={session} />}>
+          <Route path="/" element={<Welcome teacher={session.teacher} />} />
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
-            <Route path="/" element={<Welcome />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/maombi" element={<Requests />} />
             <Route path="/wanafunzi-wa-somo" element={<SubjectRoster />} />
             <Route path="/utendaji" element={<TeacherPerformance />} />
-            <Route path="/uhakiki-masomo" element={teacherHasElectiveSubject(session.teacher) ? <SubjectApprovals /> : <Navigate to="/" replace />} />
+            <Route path="/uhakiki-masomo" element={teacherHasElectiveSubject(session.teacher) ? <SubjectApprovals /> : <Navigate to="/dashboard" replace />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/academic-hub" element={<AcademicHub />} />
             <Route path="/wasifu" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>
