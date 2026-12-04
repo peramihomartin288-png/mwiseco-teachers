@@ -692,9 +692,9 @@ async function handleUploadChatAttachment(body: Record<string, unknown>, profile
   const filename = safeChatFilename(String(body.filename ?? "attachment"));
   const encoded = String(body.base64 ?? "");
   if (!CHAT_ALLOWED_MIME.has(mime)) return json({ error: "Aina hii ya faili hairuhusiwi." }, 400);
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length > 14_000_000) return json({ error: "Faili si sahihi au ni kubwa mno." }, 400);
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length > 5_600_000) return json({ error: "Faili si sahihi au ni kubwa mno." }, 400);
   const raw = atob(encoded);
-  if (!raw.length || raw.length > 10 * 1024 * 1024) return json({ error: "Faili lisizidi MB 10." }, 400);
+  if (!raw.length || raw.length > 4 * 1024 * 1024) return json({ error: "Faili lisizidi MB 10." }, 400);
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   const extension = filename.includes(".") ? filename.split(".").pop()!.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "bin";
