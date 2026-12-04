@@ -46,7 +46,7 @@ function Login({ onLogin }) {
   }
 
   function handlePinChange(event) {
-    const value = event.target.value.replace(/\\D/g, '').slice(0, 4)
+    const value = event.target.value.replace(/\D/g, '').slice(0, 4)
     setPin(value)
     if (pinStatus === 'error') {
       setPinStatus('idle')
@@ -148,6 +148,7 @@ export default function App() {
     const result = await teacherApi.login(pin)
     const next = { token: result.token, teacher: result.teacher }
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
+    await new Promise(resolve => window.setTimeout(resolve, 450))
     setSession(next)
   }
 
