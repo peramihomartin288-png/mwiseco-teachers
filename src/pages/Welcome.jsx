@@ -76,7 +76,9 @@ export default function Welcome() {
           {loading ? <p className="welcome-empty">Inapakia kazi zako…</p> : activeRequests.length === 0 ? <p className="welcome-empty">Hakuna kazi mpya inayokusubiri kwa sasa.</p> : activeRequests.slice(0, 5).map(item => (
             <Link to="/maombi" className="welcome-list-item" key={item.id}>
               <span className="list-icon task">📝</span>
-              <span className="list-copy"><strong>{item.request?.title || 'Kazi ya matokeo'}</strong><small>{item.subject_name || 'Somo'} · Kidato cha {item.request?.form || '—'}</small><small>{item.progress?.students_entered ?? 0} / {item.progress?.students_total ?? '—'} wanafunzi wamejazwa</small></span>
+              <span className="list-copy"><strong>{item.request?.title || 'Kazi ya matokeo'}</strong><small>{item.subject_name || 'Somo'} · Kidato cha {item.request?.form || '—'}</small><small>{item.progress?.students_entered ?? 0} / {item.progress?.students_total ?? '—'} wanafunzi wamejazwa</small>
+                {item.request?.due_at && <small>Mwisho: {new Date(item.request.due_at).toLocaleDateString('sw-TZ', { day: 'numeric', month: 'long', year: 'numeric' })}</small>}
+                {item.request?.instructions && <small>{item.request.instructions}</small>}</span>
               <span className="list-arrow">›</span>
             </Link>
           ))}
