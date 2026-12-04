@@ -45,4 +45,11 @@ export const teacherApi = {
   changePin: (token, currentPin, newPin) => callTeacherFunction({ action: 'change_pin', currentPin, newPin }, token),
   teachingPreferences: (token) => callTeacherFunction({ action: 'teaching_preferences' }, token),
   saveTeachingPreferences: (token, subjectIds, formIds) => callTeacherFunction({ action: 'save_teaching_preferences', subjectIds, formIds }, token),
+  chatPeople: (token) => callTeacherFunction({ action: 'chat_people' }, token),
+  chatList: (token) => callTeacherFunction({ action: 'chat_list' }, token),
+  createDirectChat: (token, profileId) => callTeacherFunction({ action: 'create_direct_chat', profileId }, token),
+  createChatGroup: (token, title, description, memberIds) => callTeacherFunction({ action: 'create_chat_group', title, description, memberIds }, token),
+  chatMessages: (token, conversationId, limit = 50) => callTeacherFunction({ action: 'chat_messages', conversationId, limit }, token),
+  sendChatMessage: (token, conversationId, message, replyToId = null) => callTeacherFunction({ action: 'send_chat_message', conversationId, message, replyToId }, token),
+  markChatRead: (token, conversationId) => callTeacherFunction({ action: 'mark_chat_read', conversationId }, token),
 }
