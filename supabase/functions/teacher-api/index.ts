@@ -435,10 +435,17 @@ async function handleCreateDirectChat(body: Record<string, unknown>, profileId: 
     "chat_participants?on_conflict=conversation_id,profile_id",
     "POST",
     [
-      { conversation_id: conversation.id, profile_id: profileId, participant_role: "member" },
+      { conversation_id: conversation.id, profile_id: profileId, participant_role: "member", hidden_at: null },
       { conversation_id: conversation.id, profile_id: targetId, participant_role: "member" },
     ],
     "resolution=merge-duplicates,return=minimal",
+  );
+  // Reopening a direct chat from the teacher directory restores it to this teacher's main list.
+  await write(
+    "chat_participants?conversation_id=eq." + encodeURIComponent(String(conversation.id)) +
+      "&profile_id=eq." + encodeURIComponent(profileId),
+    "PATCH",
+    { hidden_at: null },
   );
   return json({ conversationId: conversation.id });
 }
