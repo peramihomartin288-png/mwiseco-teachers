@@ -358,6 +358,7 @@ export default function Chat() {
             {messages.some(item => item.is_pinned) && <div className="chat-pinned-banner">📌 Ujumbe uliobandikwa: {messages.find(item => item.is_pinned)?.body}</div>}
             {searchResults.length > 0 && <div className="chat-search-results"><strong>Matokeo ya utafutaji: {searchResults.length}</strong>{searchResults.map(hit => <button key={hit.id} onClick={() => setMessageSearch('')}>{hit.body}</button>)}</div>}
             {messages.map(item => {
+              if (item.message_type === 'system') return <div key={item.id} className="chat-system-message">{item.body}</div>
               const own = item.sender_profile_id === teacher?.id
               return <article key={item.id} className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
