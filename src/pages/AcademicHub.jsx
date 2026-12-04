@@ -133,6 +133,26 @@ export default function AcademicHub() {
     setAssessmentQuestions(current => current.length <= 1 ? current : current.filter((_, i) => i !== index))
   }
 
+  function addAssessmentOption(questionIndex) {
+    setAssessmentQuestions(current => current.map((question, i) =>
+      i === questionIndex && question.options.length < 6
+        ? { ...question, options: [...question.options, ''] }
+        : question
+    ))
+  }
+
+  function removeAssessmentOption(questionIndex, optionIndex) {
+    setAssessmentQuestions(current => current.map((question, i) => {
+      if (i !== questionIndex || question.options.length <= 2) return question
+      const removed = question.options[optionIndex]
+      return {
+        ...question,
+        options: question.options.filter((_, option) => option !== optionIndex),
+        answerKey: question.answerKey === removed ? '' : question.answerKey,
+      }
+    }))
+  }
+
   const assessmentTotalMarks = assessmentQuestions.reduce((sum, question) => sum + (Number(question.marks) || 0), 0)
 
   function createAssessment(event) {
@@ -283,8 +303,12 @@ export default function AcademicHub() {
                     <label>Aina ya swali<select value={question.questionType} onChange={event => updateAssessmentQuestion(index, { questionType: event.target.value, options: ['', '', '', ''], answerKey: '' })}><option value="multiple_choice">Chagua jibu (MCQ)</option><option value="true_false">Kweli / Si kweli</option><option value="short_answer">Jibu fupi</option></select></label>
                     <label>Alama<input type="number" min="0.5" max="1000" step="0.5" required value={question.marks} onChange={event => updateAssessmentQuestion(index, { marks: event.target.value })} /></label>
                   </div>
-                  {question.questionType === 'multiple_choice' && <div className="academic-options"><strong>Chaguo za majibu</strong>
-                    {question.options.map((option, optionIndex) => <label key={optionIndex}>Chaguo {optionIndex + 1}<input value={option} maxLength={500} onChange={event => updateAssessmentQuestion(index, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value), ...(question.answerKey === option ? { answerKey: '' } : {}) })} /></label>)}
+                  {question.questionType === 'multiple_choice' && <div className="academic-options"><strong>Chaguo za majibu ({question.options.length}/6)</strong>
+                    {question.options.map((option, optionIndex) => <div className="academic-option-row" key={optionIndex}>
+                      <label>Chaguo {optionIndex + 1}<input value={option} maxLength={500} onChange={event => updateAssessmentQuestion(index, { options: question.options.map((value, i) => i === optionIndex ? event.target.value : value), ...(question.answerKey === option ? { answerKey: '' } : {}) })} /></label>
+                      <button type="button" className="academic-remove-option" disabled={busy || question.options.length <= 2} aria-label={`Ondoa chaguo ${optionIndex + 1}`} onClick={() => removeAssessmentOption(index, optionIndex)}>Ondoa</button>
+                    </div>)}
+                    <button type="button" className="academic-add-option" disabled={busy || question.options.length >= 6} onClick={() => addAssessmentOption(index)}>+ Ongeza chaguo</button>
                     <label>Jibu sahihi<select required value={question.answerKey} onChange={event => updateAssessmentQuestion(index, { answerKey: event.target.value })}><option value="">Chagua jibu sahihi</option>{question.options.filter(option => option.trim()).map((option, i) => <option key={i} value={option}>{option}</option>)}</select></label>
                   </div>}
                   {question.questionType === 'true_false' && <label>Jibu sahihi<select required value={question.answerKey} onChange={event => updateAssessmentQuestion(index, { answerKey: event.target.value })}><option value="">Chagua jibu</option><option value="Kweli">Kweli</option><option value="Si kweli">Si kweli</option></select></label>}
