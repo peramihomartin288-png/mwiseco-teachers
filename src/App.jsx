@@ -17,6 +17,7 @@ import SubjectApprovals from './pages/SubjectApprovals.jsx'
 import TeacherPerformance from './pages/TeacherPerformance.jsx'
 import SubjectRoster from './pages/SubjectRoster.jsx'
 import Chat from './pages/Chat.jsx'
+import AcademicHub from './pages/AcademicHub.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 const TIMEOUT_MS = 15 * 60 * 1000 // Dakika 15
@@ -142,6 +143,7 @@ export default function App() {
             <Route path="/uhakiki-masomo" element={teacherHasElectiveSubject(session.teacher) ? <SubjectApprovals /> : <Navigate to="/" replace />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/chat" element={<Chat />} />
+            <Route path="/academic-hub" element={<AcademicHub />} />
             <Route path="/wasifu" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
