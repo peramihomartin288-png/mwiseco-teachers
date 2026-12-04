@@ -350,8 +350,8 @@ async function handleChatList(profileId: string, includeHidden = false): Promise
   const ids = [...new Set(memberships.map((item) => String(item.conversation_id)))];
   if (!ids.length) return json({ conversations: [] });
   const [conversations, participants, messages] = await Promise.all([
-    rows("chat_conversations?select=id,conversation_type,title,description,created_by,created_at,last_message_at&id=" +
-      inFilter(ids) + "&order=last_message_at.desc&limit=200"),
+    rows("chat_conversations?select=id,conversation_type,title,description,created_by,created_at,last_message_at,group_scope,group_subject_id,is_active&id=" +
+      inFilter(ids) + "&is_active=eq.true&order=last_message_at.desc&limit=200"),
     rows("chat_participants?select=conversation_id,profile_id,participant_role&conversation_id=" + inFilter(ids) + "&limit=2000"),
     rows("chat_messages?select=id,conversation_id,sender_profile_id,body,created_at,deleted_at&conversation_id=" +
       inFilter(ids) + "&order=created_at.desc&limit=1000"),
