@@ -118,9 +118,9 @@ begin
     from public.profiles p
     join public.teacher_credentials tc
       on tc.profile_id = p.id and tc.is_active = true
-    cross join lateral regexp_split_to_table(coalesce(p.subject, ''), ',') assigned_subject
-    where lower(trim(assigned_subject)) = lower(trim(v_subject.name))
-       or (lower(trim(assigned_subject)) = 'english language' and lower(trim(v_subject.name)) = 'english');
+    cross join lateral regexp_split_to_table(coalesce(p.subject, ''), ',') as assigned_subject(value)
+    where lower(trim(assigned_subject.value)) = lower(trim(v_subject.name))
+       or (lower(trim(assigned_subject.value)) = 'english language' and lower(trim(v_subject.name)) = 'english');
 
     if cardinality(v_target_ids) >= 2 then
       insert into public.chat_conversations
