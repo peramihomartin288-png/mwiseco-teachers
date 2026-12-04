@@ -1,5 +1,5 @@
 -- Automatic subject chat groups and the all-teachers group.
--- teacher_form_subjects is the authoritative subject assignment source.
+-- profiles.subject is the current teacher assignment field (comma-separated for multiple subjects).
 alter table public.chat_conversations
   add column if not exists group_key text,
   add column if not exists group_scope text,
@@ -62,6 +62,18 @@ begin
   where group_key = 'school:all'
   limit 1;
 
+  if v_group_id is not null and not exists (
+    select 1 from public.chat_messages m where m.conversation_id = v_group_id
+  ) then
+    select tc.profile_id into v_profile_id
+    from public.teacher_credentials tc where tc.is_active = true
+    order by tc.created_at limit 1;
+    if v_profile_id is not null then
+      insert into public.chat_messages (conversation_id, sender_profile_id, body, message_type)
+      values (v_group_id, v_profile_id, 'Mfumo: Group la Walimu Wote limeanzishwa.', 'system');
+    end if;
+  end if;
+
   select coalesce(array_agg(distinct tc.profile_id), '{}'::uuid[])
     into v_target_ids
   from public.teacher_credentials tc
@@ -101,13 +113,14 @@ begin
   -- Each subject has one persistent group. It is visible only while at least
   -- two active teachers are assigned to that subject.
   for v_subject in select s.id, s.name from public.subjects s order by s.name loop
-    select coalesce(array_agg(distinct tfs.profile_id), '{}'::uuid[])
+    select coalesce(array_agg(distinct p.id), '{}'::uuid[])
       into v_target_ids
-    from public.teacher_form_subjects tfs
+    from public.profiles p
     join public.teacher_credentials tc
-      on tc.profile_id = tfs.profile_id and tc.is_active = true
-    where tfs.subject_id = v_subject.id
-      and tfs.is_active = true;
+      on tc.profile_id = p.id and tc.is_active = true
+    cross join lateral regexp_split_to_table(coalesce(p.subject, ''), ',') assigned_subject
+    where lower(trim(assigned_subject)) = lower(trim(v_subject.name))
+       or (lower(trim(assigned_subject)) = 'english language' and lower(trim(v_subject.name)) = 'english';
 
     if cardinality(v_target_ids) >= 2 then
       insert into public.chat_conversations
@@ -125,6 +138,13 @@ begin
       from public.chat_conversations
       where group_key = 'subject:' || v_subject.id::text
       limit 1;
+
+      if not exists (
+        select 1 from public.chat_messages m where m.conversation_id = v_group_id
+      ) then
+        insert into public.chat_messages (conversation_id, sender_profile_id, body, message_type)
+        values (v_group_id, v_target_ids[1], 'Mfumo: Group la ' || v_subject.name || ' Teachers limeanzishwa.', 'system');
+      end if;
 
       foreach v_profile_id in array v_target_ids loop
         insert into public.chat_participants (conversation_id, profile_id, participant_role)
@@ -183,9 +203,9 @@ begin
 end;
 $$;
 
-drop trigger if exists teacher_form_subjects_sync_chat_groups on public.teacher_form_subjects;
-create trigger teacher_form_subjects_sync_chat_groups
-after insert or update or delete on public.teacher_form_subjects
+drop trigger if exists profiles_sync_chat_groups on public.profiles;
+create trigger profiles_sync_chat_groups
+after insert or update or delete on public.profiles
 for each statement execute function public.sync_teacher_chat_groups_trigger();
 
 drop trigger if exists teacher_credentials_sync_chat_groups on public.teacher_credentials;
