@@ -179,7 +179,7 @@ set search_path = ''
 as $$
 begin
   perform public.sync_teacher_chat_groups_data();
-  return coalesce(new, old);
+  return null;
 end;
 $$;
 
@@ -190,7 +190,7 @@ for each statement execute function public.sync_teacher_chat_groups_trigger();
 
 drop trigger if exists teacher_credentials_sync_chat_groups on public.teacher_credentials;
 create trigger teacher_credentials_sync_chat_groups
-after insert or update of is_active or delete on public.teacher_credentials
+after insert or update or delete on public.teacher_credentials
 for each statement execute function public.sync_teacher_chat_groups_trigger();
 
 revoke all on function public.sync_teacher_chat_groups_data() from public, anon, authenticated;
