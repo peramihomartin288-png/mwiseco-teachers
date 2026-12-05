@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
-import './Profile.css'
+import './Settings.css'
 
 export default function Settings() {
   const { teacher, setTeacher, token, refresh } = useOutletContext()
@@ -89,7 +89,7 @@ export default function Settings() {
         throw new Error('Kifaa hiki hakijasajiliwa kupokea Push. Rudi ukurasa wa Karibu, kisha bonyeza Unganisha Notifications.')
       }
       const result = await teacherApi.pushTest(token)
-      setPushTestResult(`Ombi la Push limekubaliwa: ${result.sent} limetumwa kati ya ${result.subscriptions} usajili wa kifaa. Angalia sehemu ya juu ya simu.`)
+      setPushTestResult(\`Ombi la Push limekubaliwa: \${result.sent} limetumwa kati ya \${result.subscriptions} usajili wa kifaa. Angalia sehemu ya juu ya simu.\`)
     } catch (e) {
       setPushTestError(e.message || 'Jaribio la Push limeshindwa. Jaribu tena.')
     } finally {
@@ -113,76 +113,134 @@ export default function Settings() {
   }
 
   return (
-    <>
-      <div className="welcome"><h1 className="page-title">Settings</h1><p className="muted" style={{textAlign:'left'}}>Simamia taarifa za wasifu, masomo unayopendelea kufundisha na usalama wa akaunti.</p></div>
-      {error && <p className="alert error">{error}</p>}
-      {notice && <p className="alert success">{notice}</p>}
-      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
-        <h3>Jaribu Push Notifications</h3>
-        <p className="muted">Tuma notification ya majaribio kwenye kifaa hiki ili kuthibitisha kama Push imeunganishwa. Ruhusa ya Notifications na usajili wa kifaa lazima viwe vimewashwa kwanza.</p>
-        {pushTestResult && <p className="alert success" role="status">{pushTestResult}</p>}
-        {pushTestError && <p className="alert error" role="alert">{pushTestError}</p>}
-        <button className="btn-primary" type="button" onClick={testPushNotifications} disabled={testingPush}>
-          {testingPush ? 'Inatuma jaribio…' : '🔔 Jaribu Push Notification'}
-        </button>
-        <p className="muted" style={{fontSize:13,marginTop:10}}>Kumbuka: ujumbe wa mafanikio unathibitisha kuwa huduma ya Push imekubali ombi; hakikisha pia notification imeonekana kwenye simu.</p>
+    <div className="settings-page">
+      <header className="settings-hero">
+        <div className="settings-hero-copy">
+          <span className="settings-eyebrow">MWISECO TEACHERS / ACCOUNT CENTER</span>
+          <h1>Mipangilio ya Akaunti</h1>
+          <p>Dhibiti wasifu wako, mapendeleo ya ufundishaji, arifa na usalama sehemu moja.</p>
+          <div className="settings-hero-meta"><span className="settings-live-dot" /> Akaunti ya mwalimu <b>{teacher?.full_name || 'Mwalimu'}</b></div>
+        </div>
+        <div className="settings-hero-art" aria-hidden="true">
+          <div className="settings-orbit settings-orbit-one" />
+          <div className="settings-orbit settings-orbit-two" />
+          <div className="settings-hero-symbol">⚙</div>
+          <span className="settings-art-chip settings-chip-a">PROFILE</span>
+          <span className="settings-art-chip settings-chip-b">SECURE</span>
+        </div>
+      </header>
+
+      {(error || notice) && <div className={\`settings-feedback \${error ? 'is-error' : 'is-success'}\`} role="status">
+        <span className="settings-feedback-icon">{error ? '!' : '✓'}</span>
+        <span>{error || notice}</span>
+        <button type="button" aria-label="Funga ujumbe" onClick={() => { setError(''); setNotice('') }}>×</button>
+      </div>}
+
+      <nav className="settings-shortcuts" aria-label="Sehemu za mipangilio">
+        <a href="#settings-notifications"><span>01</span><i>♧</i> Arifa</a>
+        <a href="#settings-teaching"><span>02</span><i>▤</i> Masomo</a>
+        <a href="#settings-profile"><span>03</span><i>◉</i> Wasifu</a>
+        <a href="#settings-security"><span>04</span><i>◇</i> Usalama</a>
+      </nav>
+
+      <section className="settings-section settings-notification-card" id="settings-notifications">
+        <div className="settings-section-heading">
+          <div className="settings-section-icon notification-icon">♧</div>
+          <div><span className="settings-kicker">DEVICE CONNECTIVITY</span><h2>Arifa za Kifaa</h2><p>Hakiki kama simu hii imeunganishwa kupokea taarifa za mfumo.</p></div>
+          <span className="settings-section-index">01</span>
+        </div>
+        <div className="settings-notification-body">
+          <div className="settings-notification-copy"><strong>Jaribio la Push Notifications</strong><p>Tuma arifa ya majaribio kwenye kifaa hiki. Ruhusa ya Notifications na usajili wa kifaa lazima viwe vimewashwa kwanza.</p></div>
+          <button className="settings-button settings-button-primary" type="button" onClick={testPushNotifications} disabled={testingPush}>
+            <span>♧</span>{testingPush ? 'Inatuma jaribio…' : 'Jaribu Notification'}
+          </button>
+        </div>
+        {pushTestResult && <p className="settings-inline-result success" role="status">✓ {pushTestResult}</p>}
+        {pushTestError && <p className="settings-inline-result error" role="alert">! {pushTestError}</p>}
+        <p className="settings-footnote">Ujumbe wa mafanikio unaonyesha huduma imekubali ombi. Hakikisha pia arifa imeonekana kwenye simu.</p>
       </section>
-      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
-        <h3>Masomo na Vidato Ninavyofundisha</h3>
-        <p className="muted">Chagua masomo kutoka kwenye orodha rasmi ya shule. Unaweza kuongeza masomo mengi na kuchagua vidato zaidi ya kimoja.</p>
-        <p className="muted"><strong>Muhimu:</strong> Haya ni mapendeleo ya mwalimu tu. Secretary ndiye anayepanga mgawo rasmi. Kubadilisha hapa hakubadilishi Result Request, kazi ulizokabidhiwa, wala ruhusa zako.</p>
-        {loadingPreferences ? <p className="muted">Inapakia masomo na vidato…</p> : (
-          <form className="edit-form" onSubmit={saveTeachingPreferences}>
-            <label>Ongeza Somo
-              <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-                <select value={subjectToAdd} onChange={e=>setSubjectToAdd(e.target.value)} style={{flex:'1 1 220px'}}>
-                  <option value="">Chagua somo</option>
+
+      <section className="settings-section" id="settings-teaching">
+        <div className="settings-section-heading">
+          <div className="settings-section-icon teaching-icon">▤</div>
+          <div><span className="settings-kicker">TEACHING PREFERENCES</span><h2>Masomo na Vidato</h2><p>Chagua mapendeleo yako ya ufundishaji.</p></div>
+          <span className="settings-section-index">02</span>
+        </div>
+        <div className="settings-note"><b>MUHIMU</b><span>Haya ni mapendeleo ya mwalimu tu. Secretary ndiye anayepanga mgawo rasmi. Mabadiliko hapa hayaathiri Result Request, kazi ulizokabidhiwa wala ruhusa zako.</span></div>
+        {loadingPreferences ? <div className="settings-loading"><span className="settings-spinner" /> Inapakia orodha ya masomo na vidato…</div> : (
+          <form className="settings-form" onSubmit={saveTeachingPreferences}>
+            <div className="settings-field">
+              <label htmlFor="settings-subject-select">Ongeza somo</label>
+              <div className="settings-inline-controls">
+                <select id="settings-subject-select" value={subjectToAdd} onChange={e=>setSubjectToAdd(e.target.value)}>
+                  <option value="">Chagua somo kutoka kwenye orodha</option>
                   {catalog.subjects.filter(s=>!catalog.selectedSubjectIds.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-                <button className="btn-primary" type="button" onClick={addSubject} disabled={!subjectToAdd}>+ Add Somo</button>
+                <button className="settings-button settings-button-secondary" type="button" onClick={addSubject} disabled={!subjectToAdd}>+ Ongeza</button>
               </div>
-            </label>
-            <div>
-              <strong>Masomo Yangu</strong>
-              {catalog.selectedSubjectIds.length === 0 ? <p className="muted">Bado hujachagua somo.</p> : <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+            </div>
+            <div className="settings-field">
+              <label>Masomo niliyopendelea <small>{catalog.selectedSubjectIds.length} yamechaguliwa</small></label>
+              {catalog.selectedSubjectIds.length === 0 ? <div className="settings-empty">Bado hujachagua somo. Tumia orodha hapo juu kuongeza.</div> : <div className="settings-tags">
                 {catalog.selectedSubjectIds.map(id => {
                   const subject = catalog.subjects.find(s=>s.id===id)
-                  return <span key={id} style={{display:'inline-flex',gap:8,alignItems:'center',padding:'7px 10px',border:'1px solid var(--border)',borderRadius:20}}>{subject?.name || 'Somo'} <button type="button" aria-label="Ondoa somo" onClick={()=>setCatalog(old=>({...old,selectedSubjectIds:old.selectedSubjectIds.filter(x=>x!==id)}))}>×</button></span>
+                  return <span className="settings-tag" key={id}>{subject?.name || 'Somo'} <button type="button" aria-label={\`Ondoa \${subject?.name || 'somo'}\`} onClick={()=>setCatalog(old=>({...old,selectedSubjectIds:old.selectedSubjectIds.filter(x=>x!==id)}))}>×</button></span>
                 })}
               </div>}
             </div>
-            <div>
-              <strong>Vidato Ninavyopendelea Kufundisha</strong>
-              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,marginTop:10}}>
-                {catalog.forms.map(form=><label key={form.id} style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={catalog.selectedFormIds.includes(form.id)} onChange={e=>setCatalog(old=>({...old,selectedFormIds:e.target.checked?[...old.selectedFormIds,form.id]:old.selectedFormIds.filter(x=>x!==form.id)}))}/>{form.name}</label>)}
+            <div className="settings-field">
+              <label>Vidato ninavyopendelea kufundisha <small>{catalog.selectedFormIds.length} vimechaguliwa</small></label>
+              <div className="settings-form-grid">
+                {catalog.forms.map(form=><label className={\`settings-check-card \${catalog.selectedFormIds.includes(form.id) ? 'selected' : ''}\`} key={form.id}>
+                  <input type="checkbox" checked={catalog.selectedFormIds.includes(form.id)} onChange={e=>setCatalog(old=>({...old,selectedFormIds:e.target.checked?[...old.selectedFormIds,form.id]:old.selectedFormIds.filter(x=>x!==form.id)}))}/>
+                  <span className="settings-check-mark">{catalog.selectedFormIds.includes(form.id) ? '✓' : ''}</span><span>{form.name}</span>
+                </label>)}
               </div>
             </div>
-            <button className="btn-primary" type="submit" disabled={savingPreferences}>{savingPreferences ? 'Inahifadhi…' : 'Hifadhi Masomo na Vidato'}</button>
+            <div className="settings-form-actions"><span>Mabadiliko huhifadhiwa unapobonyeza kitufe hiki.</span><button className="settings-button settings-button-primary" type="submit" disabled={savingPreferences}>{savingPreferences ? 'Inahifadhi…' : 'Hifadhi Mapendeleo'} <b>→</b></button></div>
           </form>
         )}
       </section>
-      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
-        <h3>Badilisha Wasifu</h3>
-        <form className="edit-form" onSubmit={saveProfile}>
-          <label>Jina Kamili<input value={name} onChange={e=>setName(e.target.value)} required maxLength={180}/></label>
-          <label>Cheo / Wajibu<input value={teacher?.role || ''} readOnly /></label>
-          <label>Somo / Idara Rasmi<input value={teacher?.subject || ''} readOnly /></label>
-          <label>Maelezo Mafupi (Bio)<textarea value={bio} onChange={e=>setBio(e.target.value)} rows="4" maxLength={1000}/></label>
-          <label>Picha ya Wasifu<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage}/></label>
-          <small className="muted">JPG, PNG au WebP; isizidi MB 5.</small>
-          <button className="btn-primary" type="submit" disabled={savingProfile}>{savingProfile ? 'Inahifadhi…' : 'Hifadhi Wasifu'}</button>
+
+      <section className="settings-section" id="settings-profile">
+        <div className="settings-section-heading">
+          <div className="settings-section-icon profile-icon">◉</div>
+          <div><span className="settings-kicker">PERSONAL INFORMATION</span><h2>Wasifu Wangu</h2><p>Hakikisha taarifa zinazoonekana kwenye mfumo ni sahihi.</p></div>
+          <span className="settings-section-index">03</span>
+        </div>
+        <form className="settings-form" onSubmit={saveProfile}>
+          <div className="settings-profile-intro">
+            <div className="settings-profile-avatar">{(name || teacher?.full_name || 'M').trim().charAt(0).toUpperCase()}</div>
+            <div><strong>{name || teacher?.full_name || 'Mwalimu'}</strong><span>{teacher?.role || 'Mwalimu'} · {teacher?.subject || 'Idara haijaainishwa'}</span><small>{image ? 'Picha mpya imechaguliwa' : 'Taarifa zako binafsi za akaunti'}</small></div>
+          </div>
+          <div className="settings-input-grid">
+            <div className="settings-field"><label htmlFor="settings-full-name">Jina kamili</label><input id="settings-full-name" value={name} onChange={e=>setName(e.target.value)} required maxLength={180} placeholder="Andika jina lako kamili"/></div>
+            <div className="settings-field"><label htmlFor="settings-role">Cheo / Wajibu <small>Husimamiwa na mfumo</small></label><input id="settings-role" value={teacher?.role || ''} readOnly /></div>
+            <div className="settings-field"><label htmlFor="settings-subject">Somo / Idara rasmi <small>Husimamiwa na mfumo</small></label><input id="settings-subject" value={teacher?.subject || ''} readOnly /></div>
+            <div className="settings-field settings-field-wide"><label htmlFor="settings-bio">Maelezo mafupi (Bio)</label><textarea id="settings-bio" value={bio} onChange={e=>setBio(e.target.value)} rows="4" maxLength={1000} placeholder="Andika maelezo mafupi kuhusu jukumu lako…"/></div>
+            <div className="settings-field settings-field-wide"><label htmlFor="settings-photo">Picha ya wasifu</label><input id="settings-photo" className="settings-file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage}/><small className="settings-help">JPG, PNG au WebP; ukubwa usizidi MB 5.</small></div>
+          </div>
+          <div className="settings-form-actions"><span>Jina na maelezo mafupi yataonekana kwenye wasifu wako.</span><button className="settings-button settings-button-primary" type="submit" disabled={savingProfile}>{savingProfile ? 'Inahifadhi…' : 'Hifadhi Wasifu'} <b>→</b></button></div>
         </form>
       </section>
-      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12}}>
-        <h3>Badilisha PIN</h3>
-        <p className="muted">Thibitisha PIN yako ya sasa kabla ya kuweka PIN mpya ya tarakimu nne.</p>
-        <form className="edit-form" onSubmit={savePin}>
-          <label>PIN ya Sasa<input type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
-          <label>PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
-          <label>Thibitisha PIN Mpya<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\D/g,'').slice(0,4))} required /></label>
-          <button className="btn-primary" type="submit" disabled={savingPin}>{savingPin ? 'Inabadilisha…' : 'Badilisha PIN'}</button>
+
+      <section className="settings-section settings-security-section" id="settings-security">
+        <div className="settings-section-heading">
+          <div className="settings-section-icon security-icon">◇</div>
+          <div><span className="settings-kicker">ACCOUNT PROTECTION</span><h2>Usalama wa Akaunti</h2><p>Badilisha PIN yako ya kuingia na linda ufikiaji wa akaunti.</p></div>
+          <span className="settings-section-index">04</span>
+        </div>
+        <div className="settings-security-banner"><span>⌑</span><div><strong>PIN ya tarakimu nne</strong><small>PIN mpya itatumika utakapoingia tena kwenye mfumo.</small></div><i>ENCRYPTED</i></div>
+        <form className="settings-form" onSubmit={savePin}>
+          <div className="settings-input-grid">
+            <div className="settings-field settings-field-wide"><label htmlFor="settings-current-pin">PIN ya sasa</label><input id="settings-current-pin" type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} value={currentPin} onChange={e=>setCurrentPin(e.target.value.replace(/\D/g,'').slice(0,4))} required placeholder="••••"/></div>
+            <div className="settings-field"><label htmlFor="settings-new-pin">PIN mpya</label><input id="settings-new-pin" type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={newPin} onChange={e=>setNewPin(e.target.value.replace(/\D/g,'').slice(0,4))} required placeholder="••••"/></div>
+            <div className="settings-field"><label htmlFor="settings-confirm-pin">Thibitisha PIN mpya</label><input id="settings-confirm-pin" type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={confirmPin} onChange={e=>setConfirmPin(e.target.value.replace(/\D/g,'').slice(0,4))} required placeholder="••••"/></div>
+          </div>
+          <div className="settings-form-actions"><span>Usimshirikishe mtu mwingine PIN yako.</span><button className="settings-button settings-button-danger" type="submit" disabled={savingPin}>{savingPin ? 'Inabadilisha…' : 'Badilisha PIN'} <b>→</b></button></div>
         </form>
       </section>
-    </>
+      <footer className="settings-footer"><span>MWISECO TEACHERS</span><span>Mipangilio ya akaunti · Mwisho wa Shamba Secondary School</span></footer>
+    </div>
   )
 }
