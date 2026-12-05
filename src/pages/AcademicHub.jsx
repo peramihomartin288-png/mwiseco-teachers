@@ -4,7 +4,8 @@ import { teacherApi } from '../services/teacherApi.js'
 import './AcademicHub.css'
 
 const tabs = [
-  ['groups', 'Makundi ya Masomo'],
+  ['overview', 'Muhtasari'],
+  ['groups', 'Makundi'],
   ['resources', 'Nyenzo'],
   ['lessons', 'Maandalio'],
   ['assessments', 'Mitihani'],
@@ -25,6 +26,8 @@ export default function AcademicHub() {
   const [selectedGroupId, setSelectedGroupId] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [groupForm, setGroupForm] = useState({ subjectId: '', title: '', description: '' })
@@ -198,34 +201,76 @@ export default function AcademicHub() {
     }, 'Tangazo limechapishwa.')
   }
 
-  const groupResources = data.resources.filter(item => item.group_id === selectedGroup?.id)
-  const groupLessons = data.lessonPlans.filter(item => item.group_id === selectedGroup?.id)
-  const groupAssessments = data.assessments.filter(item => item.group_id === selectedGroup?.id)
+  const matchesSearch = value => !search.trim() || String(value || '').toLowerCase().includes(search.trim().toLowerCase())
+  const groupResources = data.resources.filter(item => item.group_id === selectedGroup?.id && [item.title, item.description, item.resource_type].some(matchesSearch))
+  const groupLessons = data.lessonPlans.filter(item => item.group_id === selectedGroup?.id && [item.title, item.topic, item.content, ...(item.objectives || [])].some(matchesSearch))
+  const groupAssessments = data.assessments.filter(item => item.group_id === selectedGroup?.id && [item.title, item.instructions, item.assessment_type].some(matchesSearch))
+  const visibleNotices = data.notices.filter(item => [item.title, item.body].some(matchesSearch))
+  const overviewItems = [
+    ...data.resources.map(item => ({ id: item.id, type: 'Nyenzo', title: item.title, date: item.created_at, detail: item.resource_type })),
+    ...data.lessonPlans.map(item => ({ id: item.id, type: 'Andalio', title: item.title, date: item.created_at, detail: item.topic || 'Maandalizi ya somo' })),
+    ...data.assessments.map(item => ({ id: item.id, type: 'Tathmini', title: item.title, date: item.created_at, detail: item.assessment_type })),
+    ...data.notices.map(item => ({ id: item.id, type: 'Tangazo', title: item.title, date: item.published_at, detail: 'Tangazo la shule' })),
+  ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 6)
+  const tabCounts = { groups: data.groups.length, resources: groupResources.length, lessons: groupLessons.length, assessments: groupAssessments.length, notices: visibleNotices.length }
+  async function refreshHub() {
+    setRefreshing(true)
+    setError('')
+    try { await refresh(); setSuccess('Taarifa za Academic Hub zimesasishwa.') }
+    catch (err) { setError(err.message || 'Imeshindikana kusasisha taarifa.') }
+    finally { setRefreshing(false) }
+  }
 
   return (
     <section className="academic-page">
-      <header className="academic-heading">
-        <div><p className="academic-eyebrow">MWISECO TEACHERS</p><h1>Academic Hub</h1><p className="muted">Sehemu ya walimu kushirikiana katika ufundishaji na maandalizi ya kitaaluma.</p></div>
-        <span className="academic-cap">🎓</span>
+      <header className="academic-hero">
+        <div className="academic-hero-copy">
+          <p className="academic-eyebrow">MWISECO TEACHERS · KITUO CHA KITAALUMA</p>
+          <h1>Academic Hub</h1>
+          <p>Shirikiana na walimu, hifadhi maandalizi, simamia nyenzo na ratibu tathmini katika sehemu moja.</p>
+          <div className="academic-hero-meta"><span><i className="academic-live-dot" /> Mfumo wa kitaaluma</span><span>{data.groups.length} makundi yanapatikana</span></div>
+        </div>
+        <div className="academic-hero-actions"><span className="academic-hero-icon">✦</span><button type="button" className="academic-refresh" onClick={refreshHub} disabled={refreshing || busy}>{refreshing ? 'Inasasisha…' : '↻ Sasisha'}</button></div>
       </header>
 
-      <nav className="academic-tabs" aria-label="Academic Hub sections">
-        {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>)}
+      <nav className="academic-tabs" aria-label="Sehemu za Academic Hub">
+        {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}{id !== 'overview' && <span>{tabCounts[id] ?? 0}</span>}</button>)}
       </nav>
 
       {error && <p className="alert error" role="alert">{error}</p>}
       {success && <p className="academic-success" role="status">{success}</p>}
       {loading ? <div className="panel"><p className="muted">Inapakia Academic Hub…</p></div> : (
         <>
-          <div className="academic-group-bar">
-            <label>Kundi la somo
+          <div className="academic-toolbar">
+            <label className="academic-group-picker"><span>KUNDI LINALOTUMIKA</span>
               <select value={selectedGroup?.id || ''} onChange={event => setSelectedGroupId(event.target.value)}>
                 {data.groups.length === 0 && <option value="">Bado huna kundi</option>}
                 {data.groups.map(group => <option key={group.id} value={group.id}>{group.subject_name} · {group.title}</option>)}
               </select>
             </label>
-            {selectedGroup && <span>{selectedGroup.members?.length || 0} walimu</span>}
+            <label className="academic-search"><span>TAFUTA TAARIFA</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tafuta nyenzo, maandalio, mitihani…" /></label>
           </div>
+          {selectedGroup && <section className="academic-selected-group">
+            <div className="academic-group-mark">▦</div><div className="academic-selected-copy"><small>KUNDI LILILOTEULIWA</small><h2>{selectedGroup.subject_name} <span>·</span> {selectedGroup.title}</h2><p>{selectedGroup.description || 'Kituo cha ushirikiano wa walimu wa somo hili.'}</p></div>
+            <div className="academic-group-stat"><strong>{selectedGroup.members?.length || 0}</strong><span>Walimu</span></div>
+            <div className="academic-group-stat"><strong>{groupResources.length + groupLessons.length + groupAssessments.length}</strong><span>Machapisho</span></div>
+          </section>}
+
+          {tab === 'overview' && <div className="academic-overview">
+            <div className="academic-overview-heading"><div><p className="academic-eyebrow">MUHTASARI WA SHUGHULI</p><h2>Kituo chako cha kitaaluma</h2><p>Hali ya sasa ya makundi na kazi zilizoshirikishwa.</p></div><span className="academic-updated">Taarifa za sasa</span></div>
+            <div className="academic-metrics">
+              <button type="button" onClick={() => setTab('groups')} className="academic-metric"><span className="academic-metric-icon">▦</span><span>Makundi ya masomo</span><strong>{data.groups.length}</strong><small>Fungua makundi →</small></button>
+              <button type="button" onClick={() => setTab('resources')} className="academic-metric"><span className="academic-metric-icon">↗</span><span>Nyenzo za kufundishia</span><strong>{data.resources.length}</strong><small>Angalia nyenzo →</small></button>
+              <button type="button" onClick={() => setTab('lessons')} className="academic-metric"><span className="academic-metric-icon">▤</span><span>Maandalio ya masomo</span><strong>{data.lessonPlans.length}</strong><small>Angalia maandalio →</small></button>
+              <button type="button" onClick={() => setTab('assessments')} className="academic-metric"><span className="academic-metric-icon">✓</span><span>Tathmini na mitihani</span><strong>{data.assessments.length}</strong><small>Angalia tathmini →</small></button>
+            </div>
+            <div className="academic-overview-grid">
+              <article className="panel academic-panel academic-activity-panel"><div className="academic-panel-heading"><div><h2>Shughuli za hivi karibuni</h2><p>Machapisho mapya kwenye Academic Hub.</p></div><span>{overviewItems.length} za karibuni</span></div>
+                {overviewItems.length ? <div className="academic-activity-list">{overviewItems.map(item => <div className="academic-activity-row" key={item.type + item.id}><span className="academic-activity-symbol">{item.type === 'Nyenzo' ? '↗' : item.type === 'Andalio' ? '▤' : item.type === 'Tathmini' ? '✓' : '▣'}</span><div><strong>{item.title}</strong><small>{item.type} · {item.detail}</small></div><time>{dateLabel(item.date)}</time></div>)}</div> : <div className="academic-empty"><strong>Bado hakuna shughuli</strong><p>Machapisho mapya yataonekana hapa baada ya walimu kushirikisha kazi za kitaaluma.</p></div>}
+              </article>
+              <article className="panel academic-panel academic-quick-panel"><h2>Vitendo vya haraka</h2><p>Anza kazi mpya kwenye kundi lililochaguliwa.</p><button type="button" onClick={() => setTab('resources')}>＋ Ongeza nyenzo <span>→</span></button><button type="button" onClick={() => setTab('lessons')}>＋ Andaa somo <span>→</span></button><button type="button" onClick={() => setTab('assessments')}>＋ Tengeneza tathmini <span>→</span></button><button type="button" onClick={() => setTab('notices')}>▣ Matangazo ya shule <span>→</span></button></article>
+            </div>
+          </div>}
 
           {tab === 'groups' && <div className="academic-grid">
             <article className="panel academic-panel">
@@ -268,7 +313,7 @@ export default function AcademicHub() {
               </form> : <p className="muted">Chagua au unda kundi kwanza.</p>}
             </article>
             <article className="panel academic-panel"><h2>Nyenzo zilizohifadhiwa</h2>
-              {groupResources.length ? groupResources.map(item => <div className="academic-item" key={item.id}><div><strong>{item.title}</strong><p>{item.description}</p><small>{item.resource_type} · {dateLabel(item.created_at)}</small></div><a href={item.resource_url} target="_blank" rel="noopener noreferrer">Fungua ↗</a></div>) : <p className="muted">Hakuna nyenzo kwenye kundi hili.</p>}
+              {groupResources.length ? groupResources.map(item => <div className="academic-item" key={item.id}><div><strong>{item.title}</strong><p>{item.description}</p><small>{item.resource_type} · {dateLabel(item.created_at)}</small></div><a href={item.resource_url} target="_blank" rel="noopener noreferrer">Fungua ↗</a></div>) : <p className="muted">{search ? 'Hakuna nyenzo zinazolingana na utafutaji wako.' : 'Hakuna nyenzo kwenye kundi hili.'}</p>}
             </article>
           </div>}
 
@@ -284,7 +329,7 @@ export default function AcademicHub() {
               </form> : <p className="muted">Chagua kundi kwanza.</p>}
             </article>
             <article className="panel academic-panel"><h2>Maandalio ya kundi</h2>
-              {groupLessons.length ? groupLessons.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{item.topic || 'Mada haijawekwa'} · {dateLabel(item.lesson_date)} · Dakika {item.duration_minutes}</small><p>{item.content}</p>{item.objectives?.length > 0 && <ul>{item.objectives.map((objective,index)=><li key={index}>{objective}</li>)}</ul>}</div>) : <p className="muted">Hakuna andalio lililohifadhiwa.</p>}
+              {groupLessons.length ? groupLessons.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{item.topic || 'Mada haijawekwa'} · {dateLabel(item.lesson_date)} · Dakika {item.duration_minutes}</small><p>{item.content}</p>{item.objectives?.length > 0 && <ul>{item.objectives.map((objective,index)=><li key={index}>{objective}</li>)}</ul>}</div>) : <p className="muted">{search ? 'Hakuna maandalio yanayolingana na utafutaji wako.' : 'Hakuna andalio lililohifadhiwa.'}</p>}
             </article>
           </div>}
 
@@ -324,7 +369,7 @@ export default function AcademicHub() {
                   {question.options?.length > 0 && <ul>{question.options.map((option, i) => <li key={i}>{option}{option === question.answer_key ? ' ✓' : ''}</li>)}</ul>}
                   {question.question_type === 'short_answer' && question.answer_key && <p>Jibu elekezi: {question.answer_key}</p>}
                 </div>)}
-              </div>) : <p className="muted">Hakuna tathmini zilizohifadhiwa.</p>}
+              </div>) : <p className="muted">{search ? 'Hakuna tathmini zinazolingana na utafutaji wako.' : 'Hakuna tathmini zilizohifadhiwa.'}</p>}
             </article>
           </div>}
 
@@ -336,7 +381,7 @@ export default function AcademicHub() {
               <button disabled={busy}>Chapisha tangazo</button>
             </form></article>}
             <article className="panel academic-panel"><h2>Matangazo ya shule</h2>
-              {data.notices.length ? data.notices.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{dateLabel(item.published_at)}</small><p>{item.body}</p></div>) : <p className="muted">Hakuna tangazo jipya.</p>}
+              {visibleNotices.length ? visibleNotices.map(item => <div className="academic-item academic-stacked" key={item.id}><strong>{item.title}</strong><small>{dateLabel(item.published_at)}</small><p>{item.body}</p></div>) : <p className="muted">{search ? 'Hakuna tangazo linalolingana na utafutaji wako.' : 'Hakuna tangazo jipya.'}</p>}
               {!isAcademicLead && <p className="muted">Matangazo mapya yanachapishwa na Mkuu wa Shule au Head Academic Teacher.</p>}
             </article>
           </div>}
