@@ -4,31 +4,47 @@ import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
   const navItems = [
-    { path: '/dashboard', label: 'Dashibodi', icon: '📊' },
-    { path: '/maombi', label: 'Smart Markbook', icon: '📝' },
-    { path: '/wanafunzi-wa-somo', label: 'Wanafunzi wa Somo', icon: '👥' },
-    { path: '/utendaji', label: 'Teacher Performance', icon: '📈' },
-    { path: '/taarifa', label: 'Taarifa', icon: '🔔' },
-    { path: '/chat', label: 'Teachers Chat', icon: '💬' },
-    { path: '/academic-hub', label: 'Academic Hub', icon: '🎓' },
-    { path: '/wasifu', label: 'Wasifu Wangu', icon: '👤' },
-    { path: '/settings', label: 'Settings', icon: '⚙️' },
+    { path: '/dashboard', label: 'Dashibodi', icon: '▦', group: 'KITUO KIKUU' },
+    { path: '/maombi', label: 'Smart Markbook', icon: '▤', group: 'KITUO KIKUU' },
+    { path: '/wanafunzi-wa-somo', label: 'Wanafunzi wa Somo', icon: '♧', group: 'KITUO KIKUU' },
+    { path: '/utendaji', label: 'Teacher Performance', icon: '↗', group: 'KITUO KIKUU' },
+    { path: '/taarifa', label: 'Taarifa', icon: '♧', group: 'MAWASILIANO' },
+    { path: '/chat', label: 'Teachers Chat', icon: '▤', group: 'MAWASILIANO' },
+    { path: '/academic-hub', label: 'Academic Hub', icon: '⌂', group: 'RASILIMALI' },
+    { path: '/wasifu', label: 'Wasifu Wangu', icon: '◎', group: 'AKAUNTI' },
+    { path: '/settings', label: 'Settings', icon: '⚙', group: 'AKAUNTI' },
   ]
-  if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '📚' })
+  if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '▧', group: 'KITUO KIKUU' })
+  const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+  const groups = [...new Set(navItems.map(item => item.group))]
 
   return (
     <>
-      <div className={`backdrop ${isOpen ? 'open' : ''}`} onClick={closeSidebar}></div>
-      <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-        <div className="sidebar-header"><img src={logoImg} alt="Logo" /><span>MWISECO</span></div>
-        <nav className="sidebar-nav">
-          {navItems.map(item => (
-            <NavLink key={item.path} to={item.path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
-              <span>{item.icon}</span> {item.label}
-            </NavLink>
+      <div className={'backdrop ' + (isOpen ? 'open' : '')} onClick={closeSidebar}></div>
+      <aside className={'sidebar ' + (isOpen ? 'open' : '')}>
+        <div className="sidebar-brand">
+          <div className="sidebar-brand-mark"><img src={logoImg} alt="Mwisho wa Shamba logo" /></div>
+          <div className="sidebar-brand-copy"><strong>MWISECO</strong><span>TEACHERS PORTAL</span></div>
+          <span className="sidebar-brand-status" title="Mfumo uko tayari"></span>
+        </div>
+        <div className="sidebar-school"><span className="sidebar-school-kicker">SHULE</span><strong>Mwisho wa Shamba</strong><span>Secondary School</span></div>
+        <nav className="sidebar-nav" aria-label="Menyu kuu">
+          {groups.map(group => (
+            <section className="sidebar-nav-group" key={group}>
+              <div className="sidebar-section-label">{group}</div>
+              {navItems.filter(item => item.group === group).map(item => (
+                <NavLink key={item.path} to={item.path} end={item.path === '/dashboard'} className={({ isActive }) => 'nav-item ' + (isActive ? 'active' : '')} onClick={closeSidebar}>
+                  <span className="nav-icon" aria-hidden="true">{item.icon}</span><span className="nav-label">{item.label}</span><span className="nav-active-indicator"></span>
+                </NavLink>
+              ))}
+            </section>
           ))}
         </nav>
-        <div className="sidebar-footer"><button className="secondary small" onClick={onLogout} style={{width:'100%'}}>Toka Kwenye Mfumo</button></div>
+        <div className="sidebar-footer">
+          <div className="sidebar-user"><div className="sidebar-user-avatar">{initials}</div><div className="sidebar-user-info"><strong>{teacher?.full_name || 'Mwalimu'}</strong><span>Teacher account</span></div><span className="sidebar-user-online" title="Akaunti hai"></span></div>
+          <button className="sidebar-logout" onClick={onLogout}><span aria-hidden="true">↪</span> Toka kwenye mfumo</button>
+          <div className="sidebar-version">MWISECO <span>•</span> TEACHERS</div>
+        </div>
       </aside>
     </>
   )
