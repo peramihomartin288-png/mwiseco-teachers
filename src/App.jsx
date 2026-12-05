@@ -31,14 +31,16 @@ function isStandalonePwa() {
     || window.navigator.standalone === true
 }
 
-function InstalledAppRequired() {
+function InstalledAppRequired({ onUseBrowser }) {
   return (
     <main style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:24,background:'#071426',color:'#f8fafc',textAlign:'center'}}>
       <section style={{width:'min(100%,440px)',padding:30,border:'1px solid rgba(148,163,184,.25)',borderRadius:22,background:'#10243a'}}>
         <div style={{fontSize:48,marginBottom:16}}>📲</div>
         <h1 style={{fontSize:24,marginBottom:12}}>MWISECO Teachers App</h1>
-        <p style={{color:'#c2d0df',lineHeight:1.7}}>App ya MWISECO Teachers tayari imesakinishwa kwenye simu hii. Kwa matumizi ya kuendelea, fungua kupitia icon ya <strong>MWISECO Teachers</strong> kwenye Home Screen au App Drawer.</p>
-        <p style={{color:'#86efac',fontSize:13,marginTop:18}}>Ufunguzi kupitia browser umezuiwa kwenye kifaa hiki.</p>
+        <p style={{color:'#c2d0df',lineHeight:1.7}}>App ya MWISECO Teachers inaonekana kuwa imesakinishwa kwenye simu hii. Kama bado unaitumia, fungua kupitia icon ya <strong>MWISECO Teachers</strong> kwenye Home Screen au App Drawer.</p>
+        <p style={{color:'#86efac',fontSize:13,marginTop:18}}>Ufunguzi kupitia browser umezuiwa kwa sababu app iliwahi kusakinishwa kwenye kifaa hiki.</p>
+        <button type="button" onClick={onUseBrowser} style={{width:'100%',marginTop:22,padding:'13px 16px',border:0,borderRadius:12,background:'#38bdf8',color:'#082f49',fontWeight:700,fontSize:15,cursor:'pointer'}}>Nimefuta app — Tumia Browser</button>
+        <p style={{color:'#94a3b8',fontSize:12,lineHeight:1.6,marginTop:12}}>Bonyeza hapa tu ikiwa umeiondoa app kwenye simu. Mfumo utaondoa kizuizi hiki na kukuruhusu kuingia kupitia browser.</p>
       </section>
     </main>
   )
@@ -189,7 +191,12 @@ export default function App() {
     catch { return false }
   })()
 
-  if (installedPwaInBrowser) return <InstalledAppRequired />
+  if (installedPwaInBrowser) {
+    return <InstalledAppRequired onUseBrowser={() => {
+      try { localStorage.removeItem(PWA_INSTALLED_KEY) } catch { /* storage may be unavailable */ }
+      window.location.reload()
+    }} />
+  }
   if (checking) return <div style={{display:'flex',height:'100vh',justifyContent:'center',alignItems:'center',background:'#000',color:'#fff'}}>Inapakia…</div>
   if (!session?.token) return <Login onLogin={login} />
 
