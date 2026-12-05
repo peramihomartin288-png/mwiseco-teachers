@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar.jsx'
 import { teacherApi } from '../services/teacherApi.js'
+import { supabase } from '../lib/supabase.js'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 
@@ -32,6 +33,28 @@ export default function Layout({ teacher, token, onLogout }) {
   }, [currentTeacher?.image_url])
 
   useEffect(() => { refresh() }, [refresh])
+
+  // Refresh notification data as soon as the server broadcasts a new inbox event.
+  useEffect(() => {
+    if (!supabase || !teacher?.id) return
+    const channel = supabase
+      .channel(`teacher-inbox:${teacher.id}`)
+      .on('broadcast', { event: 'chat_update' }, () => {
+        refresh().catch(err => console.warn('Realtime notification refresh failed', err))
+      })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Teacher notification realtime connection:', status)
+        }
+      })
+    const fallback = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh().catch(() => {})
+    }, 30000)
+    return () => {
+      window.clearInterval(fallback)
+      supabase.removeChannel(channel)
+    }
+  }, [teacher?.id, refresh])
 
   // Rekodi shughuli za kweli za mtumiaji; usiongeze muda kwa timer ya nyuma.
   useEffect(() => {
