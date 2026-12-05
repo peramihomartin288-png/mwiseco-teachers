@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
+import './TeacherInsights.css'
 
 const filters = [
   { id: 'all', label: 'Yote' },
@@ -9,32 +10,25 @@ const filters = [
   { id: 'late', label: 'Imechelewa' },
 ]
 
-function MetricCard({ icon, label, value, note, tone = 'green' }) {
+function ProgressDial({ value }) {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0))
   return (
-    <article className={`performance-metric performance-tone-${tone}`}>
-      <div className="performance-metric-top">
-        <span className="performance-metric-icon" aria-hidden="true">{icon}</span>
-        <span className="performance-metric-label">{label}</span>
+    <div className="insight-dial" style={{ '--dial-value': safe + '%' }} role="img" aria-label={`Ukamilishaji wa kazi ${safe}%`}>
+      <div className="insight-dial-inner">
+        <strong>{safe}<small>%</small></strong>
+        <span>Ukamilishaji</span>
       </div>
-      <strong className="performance-metric-value">{value}</strong>
-      <span className="performance-metric-note">{note}</span>
-    </article>
+    </div>
   )
 }
 
-function ProgressRing({ value = 0 }) {
-  const safeValue = Math.max(0, Math.min(100, Number(value) || 0))
-  const radius = 43
-  const circumference = 2 * Math.PI * radius
+function Metric({ icon, label, value, detail, tone }) {
   return (
-    <div className="performance-ring" role="img" aria-label={`Ukamilishaji wa kazi ${safeValue} asilimia`}>
-      <svg viewBox="0 0 108 108" aria-hidden="true">
-        <circle className="performance-ring-track" cx="54" cy="54" r={radius} />
-        <circle className="performance-ring-value" cx="54" cy="54" r={radius}
-          strokeDasharray={circumference} strokeDashoffset={circumference * (1 - safeValue / 100)} />
-      </svg>
-      <div className="performance-ring-center"><strong>{safeValue}%</strong><span>Ukamilishaji</span></div>
-    </div>
+    <article className={`insight-metric insight-metric-${tone}`}>
+      <div className="insight-metric-head"><span className="insight-metric-icon" aria-hidden="true">{icon}</span><span>{label}</span></div>
+      <strong>{value}</strong>
+      <small>{detail}</small>
+    </article>
   )
 }
 
@@ -46,118 +40,110 @@ export default function TeacherPerformance() {
   const [filter, setFilter] = useState('all')
 
   useEffect(() => {
-    let live = true
+    let active = true
     ;(async () => {
       try {
         const result = await teacherApi.performance(token)
-        if (live) setData(result)
+        if (active) setData(result)
       } catch (e) {
-        if (live) setError(e.message || 'Imeshindikana kupakia tathmini')
+        if (active) setError(e.message || 'Imeshindikana kupakia tathmini.')
       } finally {
-        if (live) setLoading(false)
+        if (active) setLoading(false)
       }
     })()
-    return () => { live = false }
+    return () => { active = false }
   }, [token])
 
   const metrics = data?.metrics || {}
   const tasks = Array.isArray(data?.tasks) ? data.tasks : []
-  const visibleTasks = useMemo(() => tasks.filter((task) => {
+  const visibleTasks = useMemo(() => tasks.filter(task => {
     if (filter === 'completed') return task.status === 'completed'
     if (filter === 'late') return Boolean(task.late) && task.status !== 'completed'
     if (filter === 'progress') return task.status !== 'completed' && !task.late
     return true
   }), [tasks, filter])
-
-  const completion = Number(metrics.completionRate) || 0
-  const marksCompletion = Number(metrics.marksCompletionRate) || 0
+  const completion = Math.max(0, Math.min(100, Number(metrics.completionRate) || 0))
+  const marksCompletion = Math.max(0, Math.min(100, Number(metrics.marksCompletionRate) || 0))
+  const completed = Number(metrics.completed) || 0
+  const pending = Number(metrics.pending) || 0
+  const late = Number(metrics.late) || 0
 
   return (
-    <div className="teacher-performance-page">
-      <header className="performance-hero">
-        <div className="performance-hero-copy">
-          <span className="performance-eyebrow">MWISECO TEACHERS · UCHAMBUZI</span>
-          <h1 className="page-title">Teacher Performance</h1>
-          <p>Fuatilia maendeleo ya majukumu yako na uwasilishaji wa matokeo kwa muhtasari mmoja.</p>
+    <main className="teacher-insights-page">
+      <header className="insight-masthead">
+        <div className="insight-masthead-copy">
+          <span className="insight-overline"><i /> MWISHO WA SHAMBA · TEACHER ANALYTICS</span>
+          <h1>Utendaji <em>wangu</em></h1>
+          <p>Muonekano wa wazi wa majukumu, maendeleo na uwasilishaji wa matokeo yako.</p>
         </div>
-        <div className="performance-hero-mark" aria-hidden="true"><span>↗</span></div>
+        <div className="insight-masthead-art" aria-hidden="true">
+          <span className="insight-art-orbit orbit-one" /><span className="insight-art-orbit orbit-two" />
+          <span className="insight-art-core">↗</span>
+          <small>MWISECO<br />INSIGHTS</small>
+        </div>
       </header>
 
-      {error && <div className="alert error" role="alert">{error}</div>}
+      {error && <div className="insight-alert" role="alert">{error}</div>}
 
       {loading ? (
-        <div className="performance-loading"><span className="performance-loading-dot" /> Inapakia takwimu zako…</div>
+        <div className="insight-loading"><span /> Inakusanya takwimu zako…</div>
       ) : (
         <>
-          <section className="performance-overview" aria-label="Muhtasari wa utendaji">
-            <div className="performance-overview-main">
-              <div>
-                <span className="performance-section-kicker">MUHTASARI WAKO</span>
-                <h2>Maendeleo ya kazi</h2>
-                <p>Hali ya jumla ya majukumu uliyopewa.</p>
+          <section className="insight-feature">
+            <div className="insight-feature-copy">
+              <span className="insight-label">MUHTASARI WA JUMLA</span>
+              <h2>Unaendelea vizuri.</h2>
+              <p>Huu ni mwonekano wa majukumu uliyopewa na hatua ya utekelezaji wake.</p>
+              <div className="insight-feature-foot">
+                <div><strong>{Number(metrics.tasks) || 0}</strong><span>Majukumu yote</span></div>
+                <div><strong>{completed}</strong><span>Yamekamilika</span></div>
+                <div><strong>{pending}</strong><span>Bado yanaendelea</span></div>
               </div>
-              <ProgressRing value={completion} />
             </div>
-            <div className="performance-overview-divider" />
-            <div className="performance-overview-stats">
-              <div><strong>{metrics.tasks || 0}</strong><span>Majukumu yote</span></div>
-              <div><strong>{metrics.completed || 0}</strong><span>Yaliyokamilika</span></div>
-              <div><strong>{metrics.pending || 0}</strong><span>Yanayosubiri</span></div>
-            </div>
+            <ProgressDial value={completion} />
           </section>
 
-          <section className="performance-metrics-grid" aria-label="Vipimo vya utendaji">
-            <MetricCard icon="✓" label="Yaliyokamilika" value={metrics.completed || 0} note="Majukumu yaliyofungwa" tone="green" />
-            <MetricCard icon="◷" label="Yanayosubiri" value={metrics.pending || 0} note="Yanahitaji kuendelea" tone="blue" />
-            <MetricCard icon="!" label="Yaliyochelewa" value={metrics.late || 0} note="Yaliyopita muda uliopangwa" tone="amber" />
-            <MetricCard icon="▤" label="Alama zilizoingizwa" value={`${marksCompletion}%`} note="Ukamilishaji wa uingizaji alama" tone="violet" />
+          <section className="insight-metrics" aria-label="Vipimo vya utendaji">
+            <Metric icon="✓" label="Yaliyokamilika" value={completed} detail="Majukumu yaliyofungwa" tone="mint" />
+            <Metric icon="◷" label="Yanayosubiri" value={pending} detail="Yanahitaji ufuatiliaji" tone="sky" />
+            <Metric icon="!" label="Yaliyochelewa" value={late} detail="Yaliyopita muda wake" tone="amber" />
+            <Metric icon="▤" label="Uingizaji wa alama" value={marksCompletion + '%'} detail="Ukamilishaji wa alama" tone="violet" />
           </section>
 
-          <section className="performance-history">
-            <div className="performance-history-heading">
-              <div>
-                <span className="performance-section-kicker">REKODI ZA KAZI</span>
-                <h2>Historia ya Majukumu</h2>
-                <p>Angalia maendeleo ya kila somo na mtihani.</p>
-              </div>
-              <span className="performance-task-count">{tasks.length} jumla</span>
+          <section className="insight-workspace">
+            <div className="insight-workspace-head">
+              <div><span className="insight-label">UFUATILIAJI WA KAZI</span><h2>Safari ya majukumu</h2><p>Fuatilia kila jukumu na hali yake ya sasa.</p></div>
+              <div className="insight-total"><strong>{tasks.length.toString().padStart(2, '0')}</strong><span>REKODI</span></div>
             </div>
 
-            <div className="performance-filters" role="group" aria-label="Chuja historia ya majukumu">
-              {filters.map((item) => (
-                <button key={item.id} type="button" className={filter === item.id ? 'performance-filter active' : 'performance-filter'}
-                  onClick={() => setFilter(item.id)} aria-pressed={filter === item.id}>{item.label}</button>
-              ))}
+            <div className="insight-toolbar">
+              <div className="insight-tabs" role="group" aria-label="Chuja majukumu">
+                {filters.map(item => <button key={item.id} type="button" className={filter === item.id ? 'selected' : ''} onClick={() => setFilter(item.id)} aria-pressed={filter === item.id}>{item.label}</button>)}
+              </div>
+              <span className="insight-visible-count">{visibleTasks.length} zinaonekana</span>
             </div>
 
             {!visibleTasks.length ? (
-              <div className="performance-empty">
-                <span aria-hidden="true">▤</span>
-                <strong>{tasks.length ? 'Hakuna majukumu kwenye kichujio hiki' : 'Bado hakuna historia ya majukumu'}</strong>
-                <p>{tasks.length ? 'Chagua kichujio kingine kuona rekodi zako.' : 'Takwimu zitaonekana hapa kadiri majukumu yanavyotolewa na kukamilishwa.'}</p>
-              </div>
+              <div className="insight-empty"><span>◎</span><strong>{tasks.length ? 'Hakuna jukumu kwenye kichujio hiki' : 'Bado hakuna rekodi za majukumu'}</strong><p>{tasks.length ? 'Jaribu kuchagua hali nyingine.' : 'Majukumu utakayopokea yataonekana hapa.'}</p></div>
             ) : (
-              <div className="performance-task-list">
-                {visibleTasks.map((task) => {
+              <div className="insight-task-grid">
+                {visibleTasks.map((task, index) => {
                   const percent = Math.max(0, Math.min(100, Number(task.percent) || 0))
-                  const completed = task.status === 'completed'
-                  const late = Boolean(task.late) && !completed
+                  const isDone = task.status === 'completed'
+                  const isLate = Boolean(task.late) && !isDone
+                  const status = isDone ? 'Imekamilika' : isLate ? 'Imechelewa' : 'Inaendelea'
                   return (
-                    <article className="performance-task" key={task.requestSubjectId}>
-                      <div className="performance-task-icon" aria-hidden="true">▤</div>
-                      <div className="performance-task-body">
-                        <div className="performance-task-title-row">
-                          <h3>{task.subject} <span>·</span> {task.title}</h3>
-                          <span className={`performance-status ${completed ? 'is-completed' : late ? 'is-late' : 'is-progress'}`}>
-                            {completed ? 'Imekamilika' : late ? 'Imechelewa' : 'Inaendelea'}
-                          </span>
-                        </div>
-                        <p>{task.examType} <span>·</span> {task.form} <span>·</span> {task.year}</p>
-                        <div className="performance-task-progress-meta">
-                          <span>{task.entered || 0} / {task.total || 0} wanafunzi</span>
-                          <strong>{percent}%</strong>
-                        </div>
-                        <div className="performance-task-track"><span style={{ width: `${percent}%` }} /></div>
+                    <article className="insight-task-card" key={task.requestSubjectId || index}>
+                      <div className="insight-task-top">
+                        <span className="insight-task-index">{String(index + 1).padStart(2, '0')}</span>
+                        <span className={`insight-task-status ${isDone ? 'done' : isLate ? 'late' : 'active'}`}><i />{status}</span>
+                      </div>
+                      <h3>{task.subject || 'Somo'} <span>/</span> {task.title || 'Jukumu'}</h3>
+                      <p className="insight-task-meta">{[task.examType, task.form, task.year].filter(Boolean).join(' · ')}</p>
+                      <div className="insight-task-progress">
+                        <div><span>Maendeleo ya uingizaji</span><strong>{percent}%</strong></div>
+                        <div className="insight-task-track"><span style={{ width: percent + '%' }} /></div>
+                        <small>{Number(task.entered) || 0} kati ya {Number(task.total) || 0} wanafunzi</small>
                       </div>
                     </article>
                   )
@@ -166,12 +152,9 @@ export default function TeacherPerformance() {
             )}
           </section>
 
-          <aside className="performance-note">
-            <span aria-hidden="true">ⓘ</span>
-            <p>Takwimu hizi zinaonyesha ukamilishaji wa majukumu na uwasilishaji wa alama. Hazitumii ufaulu wa wanafunzi pekee kuhukumu ubora wa mwalimu.</p>
-          </aside>
+          <footer className="insight-disclaimer"><span>i</span><p>Takwimu hizi hupima ukamilishaji wa majukumu na uwasilishaji wa alama. Hazitumii ufaulu wa wanafunzi pekee kuhukumu ubora wa mwalimu.</p></footer>
         </>
       )}
-    </div>
+    </main>
   )
 }
