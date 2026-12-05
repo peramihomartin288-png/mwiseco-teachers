@@ -23,6 +23,26 @@ import AcademicHub from './pages/AcademicHub.jsx'
 const SESSION_KEY = 'mwiseco_teacher_session'
 const TEACHER_IDENTITY_KEY = 'mwiseco_teacher_notification_identity'
 const TIMEOUT_MS = 30 * 60 * 1000
+const PWA_INSTALLED_KEY = 'mwiseco_teachers_pwa_installed'
+
+function isStandalonePwa() {
+  return window.matchMedia?.('(display-mode: standalone)').matches
+    || window.matchMedia?.('(display-mode: fullscreen)').matches
+    || window.navigator.standalone === true
+}
+
+function InstalledAppRequired() {
+  return (
+    <main style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:24,background:'#071426',color:'#f8fafc',textAlign:'center'}}>
+      <section style={{width:'min(100%,440px)',padding:30,border:'1px solid rgba(148,163,184,.25)',borderRadius:22,background:'#10243a'}}>
+        <div style={{fontSize:48,marginBottom:16}}>📲</div>
+        <h1 style={{fontSize:24,marginBottom:12}}>MWISECO Teachers App</h1>
+        <p style={{color:'#c2d0df',lineHeight:1.7}}>App ya MWISECO Teachers tayari imesakinishwa kwenye simu hii. Kwa matumizi ya kuendelea, fungua kupitia icon ya <strong>MWISECO Teachers</strong> kwenye Home Screen au App Drawer.</p>
+        <p style={{color:'#86efac',fontSize:13,marginTop:18}}>Ufunguzi kupitia browser umezuiwa kwenye kifaa hiki.</p>
+      </section>
+    </main>
+  )
+}
 
 function rememberTeacherIdentity(teacher) {
   if (!teacher?.id) return
@@ -164,6 +184,12 @@ export default function App() {
     }
   }
 
+  const installedPwaInBrowser = (() => {
+    try { return localStorage.getItem(PWA_INSTALLED_KEY) === 'yes' && !isStandalonePwa() }
+    catch { return false }
+  })()
+
+  if (installedPwaInBrowser) return <InstalledAppRequired />
   if (checking) return <div style={{display:'flex',height:'100vh',justifyContent:'center',alignItems:'center',background:'#000',color:'#fff'}}>Inapakia…</div>
   if (!session?.token) return <Login onLogin={login} />
 
