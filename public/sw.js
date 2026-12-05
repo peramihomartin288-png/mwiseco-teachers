@@ -90,38 +90,58 @@ self.addEventListener('push', (event) => {
 })
 
 self.addEventListener('notificationclick', (event) => {
-  event.notification.close()
   const path = String(event.notification.data?.url || '/taarifa')
   const safePath = path.startsWith('/') && !path.startsWith('//') ? path : '/taarifa'
   const target = new URL(safePath, self.location.origin).href
 
-  event.waitUntil((async () => {
-    // On Android, opening a same-origin URL inside the installed PWA's
-    // manifest scope lets Chrome route the launch to the standalone app.
-    // Do this before selecting an arbitrary matching browser tab.
+  // Keep the notification-click activation alive for the launch request.
+  // On Android, openWindow must be attempted directly from this event so
+  // Chrome can hand the in-scope URL to the installed standalone PWA.
+  const launch = (async () => {
     try {
       const opened = await self.clients.openWindow(target)
-      if (opened) return await opened.focus()
-    } catch (error) {
-      console.warn('Could not launch installed app window; trying an existing window.', error)
+      if (opened) {
+        try {
+          await opened.focus()
+        } catch (focusError) {
+          console.warn('PWA window opened but could not be focused:', focusError)
+        }
+        return
+      }
+    } catch (openError) {
+      console.warn('Could not open installed PWA directly; checking existing windows:', openError)
     }
 
+    // If Android already has the PWA/browser window alive, navigate and focus it.
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const appWindow = windows.find((client) => {
+    const sameOriginWindows = windows.filter((client) => {
       try {
         return new URL(client.url).origin === self.location.origin && 'focus' in client
       } catch {
         return false
       }
     })
-    if (appWindow) {
+
+    // Prefer a window already displaying the target route, otherwise use the
+    // first same-origin client as a fallback.
+    const existing = sameOriginWindows.find((client) => {
       try {
-        await appWindow.navigate(target)
-        return await appWindow.focus()
+        return new URL(client.url).pathname === new URL(target).pathname
+      } catch {
+        return false
+      }
+    }) || sameOriginWindows[0]
+
+    if (existing) {
+      try {
+        if (existing.url !== target && 'navigate' in existing) await existing.navigate(target)
+        await existing.focus()
       } catch (error) {
-        console.warn('Could not navigate existing app window.', error)
+        console.warn('Could not focus or navigate an existing MWISECO window:', error)
       }
     }
-    return undefined
-  })())
+  })()
+
+  event.notification.close()
+  event.waitUntil(launch)
 })
