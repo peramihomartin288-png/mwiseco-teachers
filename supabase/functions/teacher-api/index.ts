@@ -603,6 +603,7 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
       body: message.slice(0, 160),
       url: "/chat",
       tag: "chat-" + conversationId,
+      recipientProfileId: recipientId,
     }, recipientId);
   }));
   return json({ message: saved });
