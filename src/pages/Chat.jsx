@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
+import { supabase } from '../lib/supabase.js'
 import './Chat.css'
 
 function initials(name = '') {
@@ -64,9 +65,12 @@ export default function Chat() {
     Promise.all([loadConversations(), loadPeople()])
       .catch(err => { if (alive) setError(err.message || 'Imeshindikana kupakia chat.') })
       .finally(() => { if (alive) setLoading(false) })
+    // Realtime events update the inbox immediately; this slow poll is only a recovery fallback.
     const timer = window.setInterval(() => {
-      loadConversations().catch(err => console.warn('Chat refresh failed', err))
-    }, 6000)
+      if (document.visibilityState === 'visible') {
+        loadConversations().catch(err => console.warn('Chat fallback refresh failed', err))
+      }
+    }, 20000)
     return () => { alive = false; window.clearInterval(timer) }
   }, [loadConversations, loadPeople])
 
@@ -78,6 +82,23 @@ export default function Chat() {
     loadConversations().catch(() => {})
   }, [token, loadConversations])
 
+  // Per-teacher inbox broadcasts refresh unread counts and the conversation list.
+  useEffect(() => {
+    if (!supabase || !teacher?.id) return
+    const channel = supabase
+      .channel(`teacher-inbox:${teacher.id}`)
+      .on('broadcast', { event: 'chat_update' }, () => {
+        loadConversations().catch(err => console.warn('Realtime inbox refresh failed', err))
+      })
+      .subscribe(status => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Teacher inbox realtime connection:', status)
+        }
+      })
+    return () => { supabase.removeChannel(channel) }
+  }, [teacher?.id, loadConversations])
+
+  // Conversation broadcasts deliver new messages without waiting for a page refresh.
   useEffect(() => {
     if (!selected?.id) { setMessages([]); return }
     let alive = true
@@ -87,14 +108,33 @@ export default function Chat() {
         if (!alive) return
         setMessages(result.messages || [])
         await teacherApi.markChatRead(token, selected.id)
+        loadConversations().catch(() => {})
       } catch (err) {
         if (alive) setError(err.message || 'Imeshindikana kupakia ujumbe.')
       }
     }
     refresh()
-    const timer = window.setInterval(refresh, 4000)
-    return () => { alive = false; window.clearInterval(timer) }
-  }, [selected?.id, token])
+    let channel = null
+    if (supabase) {
+      channel = supabase
+        .channel(`teacher-chat:${selected.id}`)
+        .on('broadcast', { event: 'chat_update' }, () => { refresh() })
+        .subscribe(status => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('Teacher conversation realtime connection:', status)
+          }
+        })
+    }
+    // A slow fallback keeps the chat usable during temporary websocket/network loss.
+    const timer = window.setInterval(() => {
+      if (alive && document.visibilityState === 'visible') refresh()
+    }, 15000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      if (channel && supabase) supabase.removeChannel(channel)
+    }
+  }, [selected?.id, token, loadConversations])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
