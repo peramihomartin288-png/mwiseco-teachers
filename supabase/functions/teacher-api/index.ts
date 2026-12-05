@@ -386,6 +386,16 @@ async function handleDeleteReadNotification(body: Record<string, unknown>, profi
   return json({ ok: true })
 }
 
+async function handleDeleteAllReadNotifications(profileId: string): Promise<Response> {
+  const legacyPath = "teacher_notifications?profile_id=eq." + encodeURIComponent(profileId) + "&read_at=not.is.null"
+  const staffPath = "staff_notifications?recipient_type=eq.teacher&recipient_profile_id=eq." +
+    encodeURIComponent(profileId) + "&read_at=not.is.null"
+  const legacy = await write(legacyPath, "DELETE", undefined, "return=representation")
+  const staff = await write(staffPath, "DELETE", undefined, "return=representation")
+  const deleted = (Array.isArray(legacy) ? legacy.length : 0) + (Array.isArray(staff) ? staff.length : 0)
+  return json({ ok: true, deleted })
+}
+
 async function handlePushSubscription(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const subscription = body.subscription && typeof body.subscription === "object"
     ? body.subscription as Record<string, any> : {}
@@ -1802,6 +1812,7 @@ Deno.serve(async (req: Request) => {
     if (action === "read_staff_notification") return await handleStaffNotificationRead(body, session.profileId)
     if (action === "read_notification") return await handleReadNotification(body, session.profileId)
     if (action === "delete_read_notification") return await handleDeleteReadNotification(body, session.profileId)
+    if (action === "delete_all_read_notifications") return await handleDeleteAllReadNotifications(session.profileId)
     if (action === "push_config") {
       const configured = vapidConfigurationIsValid()
       return json({ configured, publicKey: configured ? VAPID_PUBLIC_KEY : "" })
