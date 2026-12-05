@@ -43,6 +43,10 @@
 .inbox-filter-tabs button span { min-width:18px;height:18px;padding:0 4px;display:grid;place-items:center;border-radius:6px;background:var(--bg);font-size:9px; }
 .inbox-filter-tabs button.selected,.insight-tabs button.selected { border-color:rgba(46,170,111,.25);background:rgba(46,170,111,.12);color:var(--primary); }
 .inbox-result-count,.insight-visible-count { color:var(--text-muted);font-size:10px;white-space:nowrap; }
+.inbox-controls-actions { display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap; }
+.inbox-delete-all-action { display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid rgba(229,140,134,.28);border-radius:10px;background:rgba(229,140,134,.07);color:#d97872;font-size:9px;font-weight:850;transition:background .18s ease,opacity .18s ease; }
+.inbox-delete-all-action:hover:not(:disabled) { background:rgba(229,140,134,.15); }
+.inbox-delete-all-action:disabled { opacity:.5;cursor:wait; }
 .inbox-message-list { padding:5px 25px 16px; }
 .inbox-message { display:grid;grid-template-columns:38px minmax(0,1fr);gap:13px;padding:19px 0;border-bottom:1px solid var(--ti-line); }
 .inbox-message:last-child { border-bottom:0; }
@@ -143,6 +147,7 @@
  .inbox-overline,.insight-overline {font-size:7px;letter-spacing:1.1px}
  .inbox-masthead h1,.insight-masthead h1 {font-size:30px;letter-spacing:-1.2px}
  .inbox-controls,.insight-toolbar {align-items:flex-start;flex-direction:column}
+ .inbox-controls-actions {align-items:flex-start;flex-direction:column;gap:8px}
  .inbox-filter-tabs button,.insight-tabs button {padding:7px 8px;font-size:9px}
  .insight-feature {grid-template-columns:1fr}.insight-dial {width:96px;height:96px;justify-self:center}
  .insight-feature-foot {justify-content:space-between;gap:8px}
