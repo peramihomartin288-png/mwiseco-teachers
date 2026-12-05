@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mwiseco-teachers-shell-v2';
+const CACHE_NAME = 'mwiseco-teachers-shell-v3';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-icon.svg'];
 const API_PREFIXES = [
   '/rest/v1/',
@@ -92,13 +92,17 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const path = String(event.notification.data?.url || '/taarifa')
-  const target = new URL(path.startsWith('/') && !path.startsWith('//') ? path : '/taarifa', self.location.origin).href
+  const safePath = path.startsWith('/') && !path.startsWith('//') ? path : '/taarifa'
+  const target = new URL(safePath, self.location.origin).href
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-        await client.navigate(target)
-        return client.focus()
+    const appWindow = windows.find((client) => client.url.startsWith(self.location.origin) && 'focus' in client)
+    if (appWindow) {
+      try {
+        await appWindow.navigate(target)
+        return await appWindow.focus()
+      } catch (error) {
+        console.warn('Could not navigate existing app window; opening a new one.', error)
       }
     }
     return self.clients.openWindow(target)
