@@ -82,7 +82,10 @@ self.addEventListener('push', (event) => {
     badge: '/pwa-icon.svg',
     tag: String(payload.tag || 'mwiseco-teacher-notification').slice(0, 120),
     renotify: false,
-    data: { url: safeUrl },
+    data: {
+      url: safeUrl,
+      recipientProfileId: typeof payload.recipientProfileId === 'string' ? payload.recipientProfileId : null,
+    },
   }))
 })
 

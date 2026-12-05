@@ -21,7 +21,18 @@ import Chat from './pages/Chat.jsx'
 import AcademicHub from './pages/AcademicHub.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
-const TIMEOUT_MS = 15 * 60 * 1000
+const TEACHER_IDENTITY_KEY = 'mwiseco_teacher_notification_identity'
+const TIMEOUT_MS = 30 * 60 * 1000
+
+function rememberTeacherIdentity(teacher) {
+  if (!teacher?.id) return
+  // Store only non-secret identity metadata; never persist the PIN or session token here.
+  localStorage.setItem(TEACHER_IDENTITY_KEY, JSON.stringify({
+    profileId: String(teacher.id),
+    fullName: String(teacher.full_name || 'Mwalimu'),
+    savedAt: Date.now(),
+  }))
+}
 
 function Login({ onLogin }) {
   const [pin, setPin] = useState('')
@@ -100,7 +111,10 @@ export default function App() {
           && Number.isFinite(lastActive)
           && age >= 0
           && age < TIMEOUT_MS
-        if (validSession) setSession(parsed.data)
+        if (validSession) {
+          setSession(parsed.data)
+          rememberTeacherIdentity(parsed.data.teacher)
+        }
         else localStorage.removeItem(SESSION_KEY)
       } catch {
         localStorage.removeItem(SESSION_KEY)
@@ -114,20 +128,28 @@ export default function App() {
     const interval = setInterval(() => {
       try {
         const saved = localStorage.getItem(SESSION_KEY)
-        if (!saved) { logout(); return }
+        if (!saved) { expireSession(); return }
         const parsed = JSON.parse(saved)
         const lastActive = Number(parsed?.lastActive)
         const age = Date.now() - lastActive
-        if (!Number.isFinite(lastActive) || age < 0 || age >= TIMEOUT_MS) logout()
-      } catch { logout() }
+        if (!Number.isFinite(lastActive) || age < 0 || age >= TIMEOUT_MS) expireSession()
+      } catch { expireSession() }
     }, 1000)
     return () => clearInterval(interval)
   }, [session])
+
+  function expireSession() {
+    // Expiry ends access but deliberately preserves the remembered teacher identity
+    // so the device remains associated with that teacher's push subscription.
+    localStorage.removeItem(SESSION_KEY)
+    setSession(null)
+  }
 
   async function login(pin) {
     const result = await teacherApi.login(pin)
     const next = { token: result.token, teacher: result.teacher }
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
+    rememberTeacherIdentity(result.teacher)
     await new Promise(resolve => window.setTimeout(resolve, 450))
     setSession(next)
   }
@@ -137,6 +159,7 @@ export default function App() {
       if (session?.token) await teacherApi.logout(session.token)
     } finally {
       localStorage.removeItem(SESSION_KEY)
+      localStorage.removeItem(TEACHER_IDENTITY_KEY)
       setSession(null)
     }
   }
