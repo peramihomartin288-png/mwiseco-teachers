@@ -24,7 +24,9 @@ export default function PushNotificationSetup({ token, teacherId }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [visible, setVisible] = useState(() => localStorage.getItem(completionKey) !== 'yes')
+  // Do not trust the old completion flag by itself: Android may grant permission
+  // while the browser/PWA still has no PushSubscription registered on the server.
+  const [visible, setVisible] = useState(true)
 
   useEffect(() => {
     let alive = true
@@ -32,19 +34,32 @@ export default function PushNotificationSetup({ token, teacherId }) {
       const available = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
       if (!alive) return
       setSupported(available)
-      if (!available) return
-      setPermission(Notification.permission)
+      if (!available) { setVisible(true); return }
+      const currentPermission = Notification.permission
+      setPermission(currentPermission)
       try {
         const registration = await navigator.serviceWorker.ready
         const subscription = await registration.pushManager.getSubscription()
-        if (subscription && Notification.permission === 'granted') {
-          // Re-bind a shared browser subscription to the currently signed-in teacher.
+        if (subscription && currentPermission === 'granted') {
           await teacherApi.pushSubscribe(token, subscription.toJSON())
           localStorage.setItem(completionKey, 'yes')
-          if (alive) { setSubscribed(true); setVisible(false) }
-        } else if (alive) setSubscribed(false)
-      } catch {
-        if (alive) setSubscribed(false)
+          if (alive) {
+            setSubscribed(true)
+            setVisible(false)
+          }
+        } else if (alive) {
+          setSubscribed(false)
+          setVisible(true)
+          if (currentPermission === 'granted') {
+            setMessage('Ruhusa ya simu tayari imeruhusiwa. Bado tunahitaji kuunganisha kifaa hiki na mfumo wa arifa.')
+          }
+        }
+      } catch (err) {
+        if (alive) {
+          setSubscribed(false)
+          setVisible(true)
+          setError(err?.message || 'Imeshindikana kukagua usajili wa arifa. Jaribu kuunganisha tena.')
+        }
       }
     }
     inspect()
@@ -89,14 +104,14 @@ export default function PushNotificationSetup({ token, teacherId }) {
       }
 
       await teacherApi.pushSubscribe(token, subscription.toJSON())
+      const test = await teacherApi.pushTest(token)
+      if (!(test.sent > 0)) {
+        throw new Error('Usajili umehifadhiwa lakini arifa ya majaribio haikufika. Bonyeza Jaribu tena au wasiliana na msimamizi.')
+      }
       localStorage.setItem(completionKey, 'yes')
       setVisible(false)
       setSubscribed(true)
-      setMessage('Kifaa kimesajiliwa. Tunatuma arifa ya majaribio…')
-      const test = await teacherApi.pushTest(token)
-      setMessage(test.sent > 0
-        ? 'Arifa za simu zimewashwa na jaribio limefanikiwa. Ujumbe mpya utaonekana kama notification ya simu.'
-        : 'Usajili umehifadhiwa, lakini jaribio halijathibitishwa.')
+      setMessage('Arifa za simu zimewashwa na jaribio limefanikiwa. Ujumbe mpya utaonekana kama notification ya simu.')
     } catch (err) {
       setError(err?.message || 'Imeshindikana kuwasha arifa.')
     } finally {
@@ -110,7 +125,7 @@ export default function PushNotificationSetup({ token, teacherId }) {
     setMessage('')
     try {
       const result = await teacherApi.pushTest(token)
-      setMessage(result.sent > 0 ? 'Arifa ya majaribio imetumwa kwenye kifaa hiki.' : 'Arifa haikutumwa.')
+      setMessage(result.sent > 0 ? 'Arifa ya majaribio imetumwa kwenye kifaa hiki.' : 'Arifa haikutumwa. Hakiki ruhusa za notifications kwenye mipangilio ya simu.')
     } catch (err) {
       setError(err?.message || 'Jaribio la arifa limeshindwa.')
     } finally {
@@ -125,15 +140,15 @@ export default function PushNotificationSetup({ token, teacherId }) {
       <div className="push-setup-icon" aria-hidden="true">🔔</div>
       <div className="push-setup-copy">
         <strong>Arifa za ujumbe kwenye simu</strong>
-        <p>Ruhusu MWISECO Teachers ikuonyeshe arifa za ujumbe mpya kutoka kwa walimu na Secretary hata ukiwa nje ya mfumo.</p>
-        {!supported && <small>Kivinjari hiki hakitumii Push Notifications. Tumia Chrome kwenye Android au sakinisha PWA inayotumika.</small>}
-        {supported && permission === 'denied' && <small>Ruhusa imezimwa kwenye mipangilio ya kifaa/kivinjari. Iwashe huko kisha urudi hapa.</small>}
+        <p>Unganisha kifaa hiki ili upokee arifa za ujumbe mpya kutoka kwa walimu na Secretary hata ukiwa nje ya mfumo.</p>
+        {!supported && <small>Kivinjari hiki hakitumii Push Notifications. Tumia Chrome kwenye Android au app iliyosakinishwa.</small>}
+        {supported && permission === 'denied' && <small>Ruhusa imezimwa kwenye mipangilio ya kifaa/kivinjari. Iwashe huko kisha bonyeza kitufe hapa chini.</small>}
         {message && <small className="push-setup-success">{message}</small>}
         {error && <small className="push-setup-error">{error}</small>}
         <div className="push-setup-actions">
           {subscribed && permission === 'granted'
             ? <button type="button" onClick={sendTestAgain} disabled={busy}>{busy ? 'Inatuma…' : 'Jaribu notification'}</button>
-            : <button type="button" onClick={enableNotifications} disabled={busy || !supported || permission === 'denied'}>{busy ? 'Inaunganisha…' : 'Ruhusu Notifications'}</button>}
+            : <button type="button" onClick={enableNotifications} disabled={busy || !supported || permission === 'denied'}>{busy ? 'Inaunganisha…' : permission === 'granted' ? 'Unganisha Notifications' : 'Ruhusu Notifications'}</button>}
           {subscribed && permission === 'granted' && <span>Arifa zimewashwa kwenye kifaa hiki</span>}
         </div>
       </div>
