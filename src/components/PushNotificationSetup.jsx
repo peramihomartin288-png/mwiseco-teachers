@@ -16,13 +16,15 @@ function encodeKey(value) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 
-export default function PushNotificationSetup({ token }) {
+export default function PushNotificationSetup({ token, teacherId }) {
+  const completionKey = `mwiseco_push_prompt_completed_${teacherId || 'teacher'}`
   const [supported, setSupported] = useState(true)
   const [permission, setPermission] = useState('default')
   const [subscribed, setSubscribed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [visible, setVisible] = useState(() => localStorage.getItem(completionKey) !== 'yes')
 
   useEffect(() => {
     let alive = true
@@ -35,14 +37,19 @@ export default function PushNotificationSetup({ token }) {
       try {
         const registration = await navigator.serviceWorker.ready
         const subscription = await registration.pushManager.getSubscription()
-        if (alive) setSubscribed(Boolean(subscription))
+        if (subscription && Notification.permission === 'granted') {
+          // Re-bind a shared browser subscription to the currently signed-in teacher.
+          await teacherApi.pushSubscribe(token, subscription.toJSON())
+          localStorage.setItem(completionKey, 'yes')
+          if (alive) { setSubscribed(true); setVisible(false) }
+        } else if (alive) setSubscribed(false)
       } catch {
         if (alive) setSubscribed(false)
       }
     }
     inspect()
     return () => { alive = false }
-  }, [])
+  }, [token, completionKey])
 
   async function enableNotifications() {
     setBusy(true)
@@ -82,6 +89,8 @@ export default function PushNotificationSetup({ token }) {
       }
 
       await teacherApi.pushSubscribe(token, subscription.toJSON())
+      localStorage.setItem(completionKey, 'yes')
+      setVisible(false)
       setSubscribed(true)
       setMessage('Kifaa kimesajiliwa. Tunatuma arifa ya majaribio…')
       const test = await teacherApi.pushTest(token)
@@ -108,6 +117,8 @@ export default function PushNotificationSetup({ token }) {
       setBusy(false)
     }
   }
+
+  if (!visible) return null
 
   return (
     <section className="push-setup-card" aria-live="polite">
