@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import { supabase } from '../lib/supabase.js'
 import './Chat.css'
@@ -23,6 +23,7 @@ function Avatar({ name, image, small = false }) {
 
 export default function Chat() {
   const { teacher, token } = useOutletContext()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [conversations, setConversations] = useState([])
   const [people, setPeople] = useState([])
   const [selected, setSelected] = useState(null)
@@ -59,6 +60,19 @@ export default function Chat() {
     const result = await teacherApi.chatPeople(token)
     setPeople(result.people || [])
   }, [token])
+
+  // A notification click opens /chat?conversationId=...; select that exact chat
+  // after the inbox has loaded, then remove the one-time deep-link parameters.
+  useEffect(() => {
+    const conversationId = searchParams.get('conversationId')
+    if (!conversationId || loading) return
+    const targetConversation = conversations.find(item => String(item.id) === conversationId)
+    if (!targetConversation) return
+    setSelected(targetConversation)
+    setShowPeople(false)
+    setShowGroup(false)
+    setSearchParams({}, { replace: true })
+  }, [conversations, loading, searchParams, setSearchParams])
 
   useEffect(() => {
     let alive = true
