@@ -367,6 +367,25 @@ async function handleReadNotification(body: Record<string, unknown>, profileId: 
   return json({ ok: true })
 }
 
+async function handleDeleteReadNotification(body: Record<string, unknown>, profileId: string): Promise<Response> {
+  const id = String(body.notificationId ?? "")
+  const source = String(body.source ?? "")
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Taarifa haijatambuliwa." }, 400)
+  let path = ""
+  if (source === "legacy") {
+    path = "teacher_notifications?id=eq." + encodeURIComponent(id) +
+      "&profile_id=eq." + encodeURIComponent(profileId) + "&read_at=not.is.null"
+  } else if (source === "staff") {
+    path = "staff_notifications?id=eq." + encodeURIComponent(id) +
+      "&recipient_type=eq.teacher&recipient_profile_id=eq." + encodeURIComponent(profileId) +
+      "&read_at=not.is.null"
+  } else {
+    return json({ error: "Aina ya taarifa si sahihi." }, 400)
+  }
+  await write(path, "DELETE")
+  return json({ ok: true })
+}
+
 async function handlePushSubscription(body: Record<string, unknown>, profileId: string): Promise<Response> {
   const subscription = body.subscription && typeof body.subscription === "object"
     ? body.subscription as Record<string, any> : {}
@@ -1782,6 +1801,7 @@ Deno.serve(async (req: Request) => {
     if (action === "read_staff_message") return await handleReadStaffMessage(body, session.profileId)
     if (action === "read_staff_notification") return await handleStaffNotificationRead(body, session.profileId)
     if (action === "read_notification") return await handleReadNotification(body, session.profileId)
+    if (action === "delete_read_notification") return await handleDeleteReadNotification(body, session.profileId)
     if (action === "push_config") {
       const configured = vapidConfigurationIsValid()
       return json({ configured, publicKey: configured ? VAPID_PUBLIC_KEY : "" })

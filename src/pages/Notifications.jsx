@@ -1,21 +1,134 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
-import './Requests.css'
+import './TeacherInsights.css'
+
+const filters = [
+  { id: 'all', label: 'Zote' },
+  { id: 'unread', label: 'Hazijasomwa' },
+  { id: 'read', label: 'Zilizosomwa' },
+]
+
+function formatDate(value) {
+  if (!value) return 'Muda haujaainishwa'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('sw-TZ', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  }).format(date)
+}
 
 export default function Notifications() {
   const { data, token, refresh } = useOutletContext()
-  const notifications = data?.notifications || []
+  const notifications = Array.isArray(data?.notifications) ? data.notifications : []
+  const [filter, setFilter] = useState('all')
+  const [busyId, setBusyId] = useState('')
+  const [error, setError] = useState('')
   const unread = useMemo(() => notifications.filter(item => !item.read_at).length, [notifications])
+  const readCount = notifications.length - unread
+  const visible = useMemo(() => notifications.filter(item => {
+    if (filter === 'unread') return !item.read_at
+    if (filter === 'read') return Boolean(item.read_at)
+    return true
+  }), [notifications, filter])
+
   async function markRead(item) {
-    if (item.read_at) return
-    try { await teacherApi.readNotification(token, item.id, item.source); await refresh() }
-    catch (error) { console.error('Notification update failed', error); window.alert(error.message || 'Imeshindikana kusasisha taarifa.') }
+    if (item.read_at || busyId) return
+    const key = item.source + ':' + item.id
+    setBusyId(key)
+    setError('')
+    try {
+      await teacherApi.readNotification(token, item.id, item.source)
+      await refresh()
+    } catch (e) {
+      setError(e.message || 'Imeshindikana kusasisha taarifa.')
+    } finally {
+      setBusyId('')
+    }
   }
-  return <div className="space-y-4">
-    <div className="panel">
-      <div className="panel-heading"><div><h2>Taarifa zako</h2><p className="muted">Ujumbe na maombi kutoka uongozi wa shule.</p></div><span className="count">{unread} mpya</span></div>
-      {!notifications.length ? <div className="empty">Hakuna taarifa mpya kwa sasa.</div> : <div className="space-y-3">{notifications.map(item=><article key={item.id} className="rounded-xl border p-4" style={{borderColor:item.read_at?'var(--border)':'var(--primary)',background:item.read_at?'var(--surface)':'var(--bg)'}}><div className="flex items-start justify-between gap-3"><div><strong>{item.title || 'Taarifa ya shule'}</strong><p className="mt-1 text-sm">{item.message}</p><small className="muted">{item.created_at ? new Date(item.created_at).toLocaleString('sw-TZ') : ''}</small></div>{!item.read_at && <button className="secondary small" onClick={()=>markRead(item)}>Nimesoma</button>}</div></article>)}</div>}
-    </div>
-  </div>
+
+  async function deleteRead(item) {
+    if (!item.read_at || busyId) return
+    const confirmed = window.confirm('Una uhakika unataka kufuta taarifa hii uliyokwisha soma? Itafutwa moja kwa moja kwenye Supabase na haitaweza kurejeshwa.')
+    if (!confirmed) return
+    const key = item.source + ':' + item.id
+    setBusyId(key)
+    setError('')
+    try {
+      await teacherApi.deleteReadNotification(token, item.id, item.source)
+      await refresh()
+    } catch (e) {
+      setError(e.message || 'Imeshindikana kufuta taarifa.')
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  return (
+    <main className="teacher-inbox-page">
+      <header className="inbox-masthead">
+        <div className="inbox-masthead-copy">
+          <span className="inbox-overline"><i /> MWISHO WA SHAMBA · COMMUNICATION HUB</span>
+          <h1>Kituo cha <em>taarifa</em></h1>
+          <p>Ujumbe muhimu kutoka uongozi wa shule, sehemu moja na kwa mpangilio.</p>
+        </div>
+        <div className="inbox-masthead-bubble" aria-hidden="true"><span>✉</span><i>{unread}</i></div>
+      </header>
+
+      {error && <div className="inbox-alert" role="alert">{error}</div>}
+
+      <section className="inbox-overview">
+        <div className="inbox-overview-title"><span className="inbox-label">MUHTASARI WA INBOX</span><strong>{notifications.length.toString().padStart(2, '0')} <small>jumla ya taarifa</small></strong></div>
+        <div className="inbox-overview-stats">
+          <div className="inbox-stat inbox-stat-new"><span className="inbox-stat-mark">●</span><strong>{unread}</strong><small>Mpya</small></div>
+          <div className="inbox-stat inbox-stat-read"><span className="inbox-stat-mark">✓</span><strong>{readCount}</strong><small>Zimesomwa</small></div>
+          <div className="inbox-stat inbox-stat-all"><span className="inbox-stat-mark">▤</span><strong>{notifications.length}</strong><small>Zote</small></div>
+        </div>
+      </section>
+
+      <section className="inbox-board">
+        <div className="inbox-board-heading">
+          <div><span className="inbox-label">MESSAGE DESK</span><h2>Sanduku lako la ujumbe</h2><p>Fungua taarifa kwa kuisoma, au futa taarifa ambayo tayari umesoma.</p></div>
+          <span className="inbox-live-mark"><i /> INBOX</span>
+        </div>
+        <div className="inbox-controls">
+          <div className="inbox-filter-tabs" role="group" aria-label="Chuja taarifa">
+            {filters.map(item => <button key={item.id} type="button" className={filter === item.id ? 'selected' : ''} onClick={() => setFilter(item.id)} aria-pressed={filter === item.id}>{item.label}<span>{item.id === 'all' ? notifications.length : item.id === 'unread' ? unread : readCount}</span></button>)}
+          </div>
+          <span className="inbox-result-count">{visible.length} taarifa</span>
+        </div>
+
+        {!visible.length ? (
+          <div className="inbox-empty"><span>✉</span><strong>{notifications.length ? 'Hakuna taarifa hapa' : 'Sanduku lako bado liko tupu'}</strong><p>{notifications.length ? 'Badili kichujio ili kuona taarifa nyingine.' : 'Taarifa mpya kutoka uongozi wa shule zitaonekana hapa.'}</p></div>
+        ) : (
+          <div className="inbox-message-list">
+            {visible.map((item, index) => {
+              const isRead = Boolean(item.read_at)
+              const key = item.source + ':' + item.id
+              const busy = busyId === key
+              return (
+                <article key={key} className={`inbox-message ${isRead ? 'is-read' : 'is-new'}`}>
+                  <div className="inbox-message-rail"><span>{String(index + 1).padStart(2, '0')}</span><i /></div>
+                  <div className="inbox-message-main">
+                    <div className="inbox-message-top">
+                      <span className={`inbox-message-state ${isRead ? 'read' : 'new'}`}><i />{isRead ? 'IMESOMEWA' : 'TAARIFA MPYA'}</span>
+                      <time dateTime={item.created_at || undefined}>{formatDate(item.created_at)}</time>
+                    </div>
+                    <h3>{item.title || 'Taarifa ya shule'}</h3>
+                    <p>{item.message || 'Hakuna maelezo ya ziada yaliyotolewa.'}</p>
+                    <div className="inbox-message-actions">
+                      {!isRead && <button type="button" className="inbox-read-action" disabled={busy} onClick={() => markRead(item)}>{busy ? 'Inasasisha…' : 'Weka kuwa imesomwa'} <span>→</span></button>}
+                      {isRead && <button type="button" className="inbox-delete-action" disabled={busy} onClick={() => deleteRead(item)}>{busy ? 'Inafuta…' : 'Futa taarifa'} <span>⌫</span></button>}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
+      <footer className="inbox-footnote"><span>i</span><p>Taarifa iliyosomwa ikifutwa, rekodi yake hufutwa moja kwa moja kwenye Supabase. Taarifa ambazo hazijasomwa zinalindwa dhidi ya kufutwa.</p></footer>
+    </main>
+  )
 }
