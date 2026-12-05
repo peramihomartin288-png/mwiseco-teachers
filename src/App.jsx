@@ -22,7 +22,7 @@ import AcademicHub from './pages/AcademicHub.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 const TEACHER_IDENTITY_KEY = 'mwiseco_teacher_notification_identity'
-const TIMEOUT_MS = 15 * 60 * 1000
+const TIMEOUT_MS = 30 * 60 * 1000
 
 function rememberTeacherIdentity(teacher) {
   if (!teacher?.id) return
