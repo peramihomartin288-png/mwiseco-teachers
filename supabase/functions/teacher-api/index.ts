@@ -650,7 +650,9 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
       const delivery = await sendPush("teacher", {
         title: String(sender?.full_name ?? "Mwalimu"),
         body: message.slice(0, 160),
-        url: "/chat",
+        // Deep-link to the exact conversation when the teacher taps the system notification.
+        url: "/chat?conversationId=" + encodeURIComponent(conversationId) +
+          "&messageId=" + encodeURIComponent(String(saved?.id ?? "")),
         // Each message gets its own notification so later messages do not replace earlier alerts.
         tag: "chat-" + String(saved?.id ?? crypto.randomUUID()),
         recipientProfileId: recipientId,
