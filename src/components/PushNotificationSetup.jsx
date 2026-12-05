@@ -24,7 +24,8 @@ export default function PushNotificationSetup({ token, teacherId }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [visible, setVisible] = useState(() => localStorage.getItem(completionKey) !== 'yes')
+  // The actual PushManager subscription is authoritative; stale local flags must not hide setup.
+  const [visible, setVisible] = useState(true)
 
   useEffect(() => {
     let alive = true
@@ -32,19 +33,23 @@ export default function PushNotificationSetup({ token, teacherId }) {
       const available = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
       if (!alive) return
       setSupported(available)
-      if (!available) return
+      if (!available) { setVisible(true); return }
       setPermission(Notification.permission)
       try {
         const registration = await navigator.serviceWorker.ready
         const subscription = await registration.pushManager.getSubscription()
         if (subscription && Notification.permission === 'granted') {
-          // Re-bind a shared browser subscription to the currently signed-in teacher.
+          // Re-bind an existing device subscription to the currently signed-in teacher.
           await teacherApi.pushSubscribe(token, subscription.toJSON())
           localStorage.setItem(completionKey, 'yes')
           if (alive) { setSubscribed(true); setVisible(false) }
-        } else if (alive) setSubscribed(false)
+        } else if (alive) {
+          localStorage.removeItem(completionKey)
+          setSubscribed(false)
+          setVisible(true)
+        }
       } catch {
-        if (alive) setSubscribed(false)
+        if (alive) { setSubscribed(false); setVisible(true) }
       }
     }
     inspect()
@@ -89,14 +94,13 @@ export default function PushNotificationSetup({ token, teacherId }) {
       }
 
       await teacherApi.pushSubscribe(token, subscription.toJSON())
-      localStorage.setItem(completionKey, 'yes')
-      setVisible(false)
       setSubscribed(true)
       setMessage('Kifaa kimesajiliwa. Tunatuma arifa ya majaribio…')
       const test = await teacherApi.pushTest(token)
-      setMessage(test.sent > 0
-        ? 'Arifa za simu zimewashwa na jaribio limefanikiwa. Ujumbe mpya utaonekana kama notification ya simu.'
-        : 'Usajili umehifadhiwa, lakini jaribio halijathibitishwa.')
+      if (!test?.sent) throw new Error('Usajili umehifadhiwa lakini arifa ya majaribio haijafika. Jaribu tena.')
+      localStorage.setItem(completionKey, 'yes')
+      setVisible(false)
+      setMessage('Arifa za simu zimewashwa na jaribio limefanikiwa. Ujumbe mpya utaonekana kama notification ya simu.')
     } catch (err) {
       setError(err?.message || 'Imeshindikana kuwasha arifa.')
     } finally {
@@ -110,7 +114,10 @@ export default function PushNotificationSetup({ token, teacherId }) {
     setMessage('')
     try {
       const result = await teacherApi.pushTest(token)
-      setMessage(result.sent > 0 ? 'Arifa ya majaribio imetumwa kwenye kifaa hiki.' : 'Arifa haikutumwa.')
+      if (!result?.sent) throw new Error('Arifa haikutumwa. Hakiki mtandao na ruhusa za kifaa kisha ujaribu tena.')
+      localStorage.setItem(completionKey, 'yes')
+      setVisible(false)
+      setMessage('Arifa ya majaribio imetumwa kwenye kifaa hiki.')
     } catch (err) {
       setError(err?.message || 'Jaribio la arifa limeshindwa.')
     } finally {
@@ -133,7 +140,7 @@ export default function PushNotificationSetup({ token, teacherId }) {
         <div className="push-setup-actions">
           {subscribed && permission === 'granted'
             ? <button type="button" onClick={sendTestAgain} disabled={busy}>{busy ? 'Inatuma…' : 'Jaribu notification'}</button>
-            : <button type="button" onClick={enableNotifications} disabled={busy || !supported || permission === 'denied'}>{busy ? 'Inaunganisha…' : 'Ruhusu Notifications'}</button>}
+            : <button type="button" onClick={enableNotifications} disabled={busy || !supported || permission === 'denied'}>{busy ? 'Inaunganisha…' : (permission === 'granted' ? 'Unganisha Notifications' : 'Ruhusu Notifications')}</button>}
           {subscribed && permission === 'granted' && <span>Arifa zimewashwa kwenye kifaa hiki</span>}
         </div>
       </div>
