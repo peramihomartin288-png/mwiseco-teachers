@@ -57,3 +57,5 @@
 .push-setup-actions button{min-height:36px;padding:0 13px;border:0;border-radius:9px;background:#60a5fa;color:#0b1b31;font-size:10px;font-weight:850;cursor:pointer}
 .push-setup-actions button:disabled{opacity:.55;cursor:wait}
 .push-setup-actions span{color:#86efac;font-size:10px;font-weight:700}
+
+.gateway-setup-options{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0}.gateway-setup-options .push-setup-card{margin:0}.app-install-card{border-color:rgba(52,211,153,.24);background:linear-gradient(135deg,rgba(6,78,59,.3),rgba(15,23,42,.82))}.app-install-card .push-setup-icon{background:rgba(16,185,129,.16)}.app-install-card .push-setup-actions button{background:#34d399;color:#052e1b}
