@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import logoImg from '../assets/logo.png'
 import './Welcome.css'
 import PushNotificationSetup from '../components/PushNotificationSetup.jsx'
+import PwaInstallPrompt from '../components/PwaInstallPrompt.jsx'
 
 function initials(name) {
   return String(name || 'Mwalimu').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M'
@@ -41,7 +42,10 @@ export default function Welcome({ teacher, token }) {
           <div><span>VIKUNDI / VIDATO</span><strong>{forms.length ? forms.join(', ') : 'Havijapangwa'}</strong></div>
           <div><span>MASOMO</span><strong>{subjects.length ? subjects.join(', ') : 'Hayajapangwa'}</strong></div>
         </div>
-        <PushNotificationSetup token={token} />
+        <div className="gateway-setup-options">
+          <PushNotificationSetup token={token} teacherId={teacher?.id} />
+          <PwaInstallPrompt />
+        </div>
         <Link to="/dashboard" className="gateway-enter-button">INGIA KWENYE MFUMO <span>→</span></Link>
         <p className="gateway-footer">Salama na karibu kuendelea na majukumu yako.</p>
       </section>
