@@ -89,7 +89,7 @@ export default function Settings() {
         throw new Error('Kifaa hiki hakijasajiliwa kupokea Push. Rudi ukurasa wa Karibu, kisha bonyeza Unganisha Notifications.')
       }
       const result = await teacherApi.pushTest(token)
-      setPushTestResult(\`Ombi la Push limekubaliwa: \${result.sent} limetumwa kati ya \${result.subscriptions} usajili wa kifaa. Angalia sehemu ya juu ya simu.\`)
+      setPushTestResult(`Ombi la Push limekubaliwa: ${result.sent} limetumwa kati ya ${result.subscriptions} usajili wa kifaa. Angalia sehemu ya juu ya simu.`)
     } catch (e) {
       setPushTestError(e.message || 'Jaribio la Push limeshindwa. Jaribu tena.')
     } finally {
@@ -130,7 +130,7 @@ export default function Settings() {
         </div>
       </header>
 
-      {(error || notice) && <div className={\`settings-feedback \${error ? 'is-error' : 'is-success'}\`} role="status">
+      {(error || notice) && <div className={`settings-feedback ${error ? 'is-error' : 'is-success'}`} role="status">
         <span className="settings-feedback-icon">{error ? '!' : '✓'}</span>
         <span>{error || notice}</span>
         <button type="button" aria-label="Funga ujumbe" onClick={() => { setError(''); setNotice('') }}>×</button>
@@ -184,14 +184,14 @@ export default function Settings() {
               {catalog.selectedSubjectIds.length === 0 ? <div className="settings-empty">Bado hujachagua somo. Tumia orodha hapo juu kuongeza.</div> : <div className="settings-tags">
                 {catalog.selectedSubjectIds.map(id => {
                   const subject = catalog.subjects.find(s=>s.id===id)
-                  return <span className="settings-tag" key={id}>{subject?.name || 'Somo'} <button type="button" aria-label={\`Ondoa \${subject?.name || 'somo'}\`} onClick={()=>setCatalog(old=>({...old,selectedSubjectIds:old.selectedSubjectIds.filter(x=>x!==id)}))}>×</button></span>
+                  return <span className="settings-tag" key={id}>{subject?.name || 'Somo'} <button type="button" aria-label={`Ondoa ${subject?.name || 'somo'}`} onClick={()=>setCatalog(old=>({...old,selectedSubjectIds:old.selectedSubjectIds.filter(x=>x!==id)}))}>×</button></span>
                 })}
               </div>}
             </div>
             <div className="settings-field">
               <label>Vidato ninavyopendelea kufundisha <small>{catalog.selectedFormIds.length} vimechaguliwa</small></label>
               <div className="settings-form-grid">
-                {catalog.forms.map(form=><label className={\`settings-check-card \${catalog.selectedFormIds.includes(form.id) ? 'selected' : ''}\`} key={form.id}>
+                {catalog.forms.map(form=><label className={`settings-check-card ${catalog.selectedFormIds.includes(form.id) ? 'selected' : ''}`} key={form.id}>
                   <input type="checkbox" checked={catalog.selectedFormIds.includes(form.id)} onChange={e=>setCatalog(old=>({...old,selectedFormIds:e.target.checked?[...old.selectedFormIds,form.id]:old.selectedFormIds.filter(x=>x!==form.id)}))}/>
                   <span className="settings-check-mark">{catalog.selectedFormIds.includes(form.id) ? '✓' : ''}</span><span>{form.name}</span>
                 </label>)}
