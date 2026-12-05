@@ -8,38 +8,68 @@ function getTimeTheme(date = new Date()) {
   return hour >= 6 && hour < 18 ? 'light' : 'dark'
 }
 
+function getNextBoundary(date = new Date()) {
+  const next = new Date(date)
+  next.setSeconds(0, 0)
+  if (date.getHours() < 6) {
+    next.setHours(6, 0, 0, 0)
+  } else if (date.getHours() < 18) {
+    next.setHours(18, 0, 0, 0)
+  } else {
+    next.setDate(next.getDate() + 1)
+    next.setHours(6, 0, 0, 0)
+  }
+  return next.getTime()
+}
+
 function readPreference() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return ['auto', 'light', 'dark'].includes(saved) ? saved : 'auto'
-  } catch {
-    return 'auto'
-  }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    if (saved && ['light', 'dark'].includes(saved.theme) && Number(saved.expiresAt) > Date.now()) {
+      return saved
+    }
+  } catch {}
+  return null
 }
 
 export function ThemeProvider({ children }) {
-  const [preference, setPreferenceState] = useState(readPreference)
   const [timeTheme, setTimeTheme] = useState(() => getTimeTheme())
+  const [temporaryChoice, setTemporaryChoice] = useState(readPreference)
 
   const setPreference = useCallback((next) => {
-    if (!['auto', 'light', 'dark'].includes(next)) return
-    setPreferenceState(next)
-    try { localStorage.setItem(STORAGE_KEY, next) } catch {}
+    if (next === 'auto') {
+      setTemporaryChoice(null)
+      try { localStorage.removeItem(STORAGE_KEY) } catch {}
+      return
+    }
+    if (!['light', 'dark'].includes(next)) return
+    const choice = { theme: next, expiresAt: getNextBoundary() }
+    setTemporaryChoice(choice)
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(choice)) } catch {}
   }, [])
 
   useEffect(() => {
-    const updateTimeTheme = () => setTimeTheme(getTimeTheme())
-    const timer = window.setInterval(updateTimeTheme, 60000)
-    window.addEventListener('focus', updateTimeTheme)
-    document.addEventListener('visibilitychange', updateTimeTheme)
+    const updateTheme = () => {
+      const now = Date.now()
+      setTimeTheme(getTimeTheme())
+      setTemporaryChoice((current) => {
+        if (!current || current.expiresAt > now) return current
+        try { localStorage.removeItem(STORAGE_KEY) } catch {}
+        return null
+      })
+    }
+    const timer = window.setInterval(updateTheme, 30000)
+    window.addEventListener('focus', updateTheme)
+    document.addEventListener('visibilitychange', updateTheme)
     return () => {
       window.clearInterval(timer)
-      window.removeEventListener('focus', updateTimeTheme)
-      document.removeEventListener('visibilitychange', updateTimeTheme)
+      window.removeEventListener('focus', updateTheme)
+      document.removeEventListener('visibilitychange', updateTheme)
     }
   }, [])
 
-  const activeTheme = preference === 'auto' ? timeTheme : preference
+  const activeTheme = temporaryChoice?.theme || timeTheme
+  const preference = temporaryChoice?.theme || 'auto'
 
   useEffect(() => {
     document.documentElement.dataset.theme = activeTheme
