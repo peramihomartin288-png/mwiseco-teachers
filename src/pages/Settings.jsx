@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
+import { useTheme } from '../context/ThemeContext.jsx'
 import './Settings.css'
 
 export default function Settings() {
   const { teacher, setTeacher, token, refresh } = useOutletContext()
+  const { preference, activeTheme, setPreference } = useTheme()
   const [name, setName] = useState(teacher?.full_name || '')
   const [bio, setBio] = useState(teacher?.bio || '')
   const [image, setImage] = useState('')
@@ -142,6 +144,32 @@ export default function Settings() {
         <a href="#settings-profile"><span>03</span><i>◉</i> Wasifu</a>
         <a href="#settings-security"><span>04</span><i>◇</i> Usalama</a>
       </nav>
+
+      <section className="settings-section theme-settings-section" id="settings-theme">
+        <div className="settings-section-heading">
+          <div className="settings-section-icon theme-settings-icon">{activeTheme === 'dark' ? '☾' : '☀'}</div>
+          <div><span className="settings-kicker">DISPLAY PREFERENCES</span><h2>Muonekano wa Mfumo</h2><p>Chagua mandhari inayokufaa. Mabadiliko yanaonekana mara moja kwenye mfumo mzima.</p></div>
+          <span className="settings-section-index">01</span>
+        </div>
+        <div className="theme-mode-grid" role="group" aria-label="Chagua mandhari ya mfumo">
+          <button type="button" className={preference === 'auto' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('auto')} aria-pressed={preference === 'auto'}>
+            <span className="theme-preview theme-preview-auto"><i>☀</i><b>◐</b><em>☾</em></span>
+            <strong>Automatic</strong><small>Hubadilika mchana na usiku</small>
+            <span className="theme-mode-status">{preference === 'auto' ? '✓ Imechaguliwa' : 'Chagua'}</span>
+          </button>
+          <button type="button" className={preference === 'light' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('light')} aria-pressed={preference === 'light'}>
+            <span className="theme-preview theme-preview-light"><i>☀</i><b>MWISECO</b><em>Light</em></span>
+            <strong>Light Mode</strong><small>Light ya muda huu</small>
+            <span className="theme-mode-status">{preference === 'light' ? '✓ Imechaguliwa' : 'Chagua'}</span>
+          </button>
+          <button type="button" className={preference === 'dark' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('dark')} aria-pressed={preference === 'dark'}>
+            <span className="theme-preview theme-preview-dark"><i>☾</i><b>MWISECO</b><em>Dark</em></span>
+            <strong>Dark Mode</strong><small>Dark ya muda huu</small>
+            <span className="theme-mode-status">{preference === 'dark' ? '✓ Imechaguliwa' : 'Chagua'}</span>
+          </button>
+        </div>
+        <p className="theme-current-note">Mandhari inayotumika sasa: <b>{activeTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}</b>{preference === 'auto' ? ' · Hubadilika moja kwa moja saa 06:00 na 18:00.' : ' · Chaguo lako la muda litaisha kwenye mabadiliko yanayofuata ya mchana/usiku, kisha ratiba ya automatic itaendelea.'}</p>
+      </section>
 
       <section className="settings-section settings-notification-card" id="settings-notifications">
         <div className="settings-section-heading">

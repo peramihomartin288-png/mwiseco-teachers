@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar.jsx'
 import { teacherApi } from '../services/teacherApi.js'
 import { supabase } from '../lib/supabase.js'
+import { useTheme } from '../context/ThemeContext.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 
@@ -12,6 +13,7 @@ export default function Layout({ teacher, token, onLogout }) {
   const [avatarImageFailed, setAvatarImageFailed] = useState(false)
   const [data, setData] = useState({ requests: [], notifications: [] })
   const [loading, setLoading] = useState(true)
+  const { activeTheme, toggleTheme } = useTheme()
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -97,6 +99,10 @@ export default function Layout({ teacher, token, onLogout }) {
         <header className="topbar">
           <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>☰</button>
           <div className="topbar-right">
+             <button className="theme-quick-toggle" type="button" onClick={toggleTheme} aria-label={activeTheme === 'dark' ? 'Badili kwenda mwonekano mwepesi' : 'Badili kwenda mwonekano wa giza'} title={activeTheme === 'dark' ? 'Washa Light Mode' : 'Washa Dark Mode'}>
+               <span aria-hidden="true">{activeTheme === 'dark' ? '☀' : '☾'}</span>
+               <span className="theme-quick-label">{activeTheme === 'dark' ? 'Light' : 'Dark'}</span>
+             </button>
              <div className="avatar" key={currentTeacher?.image_url || currentTeacher?.id || "teacher-avatar"}>
                {currentTeacher?.image_url && !avatarImageFailed
                  ? <img
