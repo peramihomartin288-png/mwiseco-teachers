@@ -625,31 +625,38 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
   );
   const sender = (await rows("profiles?select=full_name&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
   await Promise.allSettled(recipients.map(async (recipient) => {
-    const recipientId = String(recipient.profile_id);
-    await write("staff_notifications", "POST", {
-      recipient_type: "teacher",
-      recipient_profile_id: recipientId,
-      title: "Ujumbe mpya wa chat",
-      message: String(sender?.full_name ?? "Mwalimu") + ": " + message.slice(0, 160),
-      event_type: "chat_message",
-      payload: { conversationId, messageId: saved?.id },
-    });
-    const delivery = await sendPush("teacher", {
-      title: String(sender?.full_name ?? "Mwalimu"),
-      body: message.slice(0, 160),
-      url: "/chat",
-      // Each message gets its own notification so later messages do not replace earlier alerts.
-      tag: "chat-" + String(saved?.id ?? crypto.randomUUID()),
-      recipientProfileId: recipientId,
-    }, recipientId)
-    if (!delivery.sent) {
+    const recipientId = String(recipient.profile_id)
+    const [notificationResult, pushResult] = await Promise.allSettled([
+      write("staff_notifications", "POST", {
+        recipient_type: "teacher",
+        recipient_profile_id: recipientId,
+        title: "Ujumbe mpya wa chat",
+        message: String(sender?.full_name ?? "Mwalimu") + ": " + message.slice(0, 160),
+        event_type: "chat_message",
+        payload: { conversationId, messageId: saved?.id },
+      }),
+      sendPush("teacher", {
+        title: String(sender?.full_name ?? "Mwalimu"),
+        body: message.slice(0, 160),
+        url: "/chat",
+        // Each message gets its own notification so later messages do not replace earlier alerts.
+        tag: "chat-" + String(saved?.id ?? crypto.randomUUID()),
+        recipientProfileId: recipientId,
+      }, recipientId),
+    ])
+    if (notificationResult.status === "rejected") {
+      console.error("Chat in-app notification insert failed", recipientId, notificationResult.reason)
+    }
+    if (pushResult.status === "rejected") {
+      console.error("Chat push request failed", recipientId, pushResult.reason)
+    } else if (!pushResult.value.sent) {
       console.warn("Chat push was not delivered", {
         recipientProfileId: recipientId,
-        subscriptions: delivery.subscriptions,
-        sent: delivery.sent,
-        failed: delivery.failed,
-        expired: delivery.expired,
-        configured: delivery.configured,
+        subscriptions: pushResult.value.subscriptions,
+        sent: pushResult.value.sent,
+        failed: pushResult.value.failed,
+        expired: pushResult.value.expired,
+        configured: pushResult.value.configured,
       })
     }
   }))
