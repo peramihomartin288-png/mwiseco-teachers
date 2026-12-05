@@ -72,6 +72,9 @@ self.addEventListener('push', (event) => {
   }
   const title = String(payload.title || 'MWISECO Teachers').slice(0, 120)
   const body = String(payload.body || 'Una ujumbe au taarifa mpya.').slice(0, 300)
+  const imageUrl = typeof payload.image === 'string' && payload.image.length <= 2048 && payload.image.startsWith('https://')
+    ? payload.image
+    : ''
   const targetPath = String(payload.url || '/taarifa')
   const safeUrl = targetPath.startsWith('/') && !targetPath.startsWith('//')
     ? targetPath
@@ -80,6 +83,7 @@ self.addEventListener('push', (event) => {
     body,
     icon: '/pwa-icon.svg',
     badge: '/pwa-icon.svg',
+    ...(imageUrl ? { image: imageUrl } : {}),
     tag: String(payload.tag || 'mwiseco-teacher-notification').slice(0, 120),
     renotify: false,
     data: {
