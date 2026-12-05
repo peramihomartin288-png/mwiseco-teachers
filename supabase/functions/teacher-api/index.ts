@@ -302,7 +302,7 @@ async function notifySecretary(title: string, message: string, eventType: string
     recipient_type: "secretary", recipient_email: SECRETARY_EMAIL,
     title, message, event_type: eventType, payload,
   })
-  await sendPush("secretary", { title, body: message, url: "/dashboard/staff-communication", tag: eventType })
+  await sendPush("secretary", { title, body: message, url: "/dashboard/staff-communication", tag: eventType + "-" + crypto.randomUUID() })
 }
 
 async function handleStaffMessages(profileId: string): Promise<Response> {
