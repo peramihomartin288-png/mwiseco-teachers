@@ -154,21 +154,21 @@ export default function Settings() {
         <div className="theme-mode-grid" role="group" aria-label="Chagua mandhari ya mfumo">
           <button type="button" className={preference === 'auto' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('auto')} aria-pressed={preference === 'auto'}>
             <span className="theme-preview theme-preview-auto"><i>☀</i><b>◐</b><em>☾</em></span>
-            <strong>Automatic</strong><small>Mchana Light · Usiku Dark</small>
+            <strong>Automatic</strong><small>Hubadilika mchana na usiku</small>
             <span className="theme-mode-status">{preference === 'auto' ? '✓ Imechaguliwa' : 'Chagua'}</span>
           </button>
           <button type="button" className={preference === 'light' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('light')} aria-pressed={preference === 'light'}>
             <span className="theme-preview theme-preview-light"><i>☀</i><b>MWISECO</b><em>Light</em></span>
-            <strong>Light Mode</strong><small>Muonekano mwepesi muda wote</small>
+            <strong>Light Mode</strong><small>Light ya muda huu</small>
             <span className="theme-mode-status">{preference === 'light' ? '✓ Imechaguliwa' : 'Chagua'}</span>
           </button>
           <button type="button" className={preference === 'dark' ? 'theme-mode-card selected' : 'theme-mode-card'} onClick={() => setPreference('dark')} aria-pressed={preference === 'dark'}>
             <span className="theme-preview theme-preview-dark"><i>☾</i><b>MWISECO</b><em>Dark</em></span>
-            <strong>Dark Mode</strong><small>Muonekano wa giza muda wote</small>
+            <strong>Dark Mode</strong><small>Dark ya muda huu</small>
             <span className="theme-mode-status">{preference === 'dark' ? '✓ Imechaguliwa' : 'Chagua'}</span>
           </button>
         </div>
-        <p className="theme-current-note">Mandhari inayotumika sasa: <b>{activeTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}</b>{preference === 'auto' ? ' · Hubadilika saa 12:00 asubuhi na saa 12:00 jioni.' : ' · Umechagua mpangilio wa kudumu.'}</p>
+        <p className="theme-current-note">Mandhari inayotumika sasa: <b>{activeTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}</b>{preference === 'auto' ? ' · Hubadilika moja kwa moja saa 06:00 na 18:00.' : ' · Chaguo lako la muda litaisha kwenye mabadiliko yanayofuata ya mchana/usiku, kisha ratiba ya automatic itaendelea.'}</p>
       </section>
 
       <section className="settings-section settings-notification-card" id="settings-notifications">
