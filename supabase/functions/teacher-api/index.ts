@@ -248,6 +248,42 @@ async function sendPush(ownerType: "teacher" | "secretary", payload: Record<stri
   }
 }
 
+async function broadcastRealtime(messages: Array<{ topic: string; event: string; payload: Record<string, unknown> }>): Promise<void> {
+  if (!SUPABASE_URL || !SERVICE_KEY || !messages.length) return
+  try {
+    const response = await fetch(SUPABASE_URL.replace(/\/$/, "") + "/realtime/v1/api/broadcast", {
+      method: "POST",
+      headers: serviceHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ messages }),
+    })
+    if (!response.ok) {
+      console.error("Chat realtime broadcast failed", response.status, (await response.text()).slice(0, 300))
+    }
+  } catch (error) {
+    console.error("Chat realtime broadcast request failed", error)
+  }
+}
+
+async function broadcastChatUpdate(conversationId: string, messageId: string, recipientIds?: string[]): Promise<void> {
+  let ids = recipientIds
+  if (!ids) {
+    const participants = await rows(
+      "chat_participants?select=profile_id&conversation_id=eq." + encodeURIComponent(conversationId),
+    )
+    ids = participants.map((item) => String(item.profile_id))
+  }
+  const payload = { conversationId, messageId }
+  const messages = [
+    { topic: "teacher-chat:" + conversationId, event: "chat_update", payload },
+    ...ids.map((id) => ({
+      topic: "teacher-inbox:" + id,
+      event: "chat_update",
+      payload,
+    })),
+  ]
+  await broadcastRealtime(messages)
+}
+
 async function handlePushTest(profileId: string): Promise<Response> {
   const result = await sendPush("teacher", {
     title: "MWISECO Teachers",
@@ -598,15 +634,27 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
       event_type: "chat_message",
       payload: { conversationId, messageId: saved?.id },
     });
-    await sendPush("teacher", {
+    const delivery = await sendPush("teacher", {
       title: String(sender?.full_name ?? "Mwalimu"),
       body: message.slice(0, 160),
       url: "/chat",
-      tag: "chat-" + conversationId,
+      // Each message gets its own notification so later messages do not replace earlier alerts.
+      tag: "chat-" + String(saved?.id ?? crypto.randomUUID()),
       recipientProfileId: recipientId,
-    }, recipientId);
-  }));
-  return json({ message: saved });
+    }, recipientId)
+    if (!delivery.sent) {
+      console.warn("Chat push was not delivered", {
+        recipientProfileId: recipientId,
+        subscriptions: delivery.subscriptions,
+        sent: delivery.sent,
+        failed: delivery.failed,
+        expired: delivery.expired,
+        configured: delivery.configured,
+      })
+    }
+  }))
+  await broadcastChatUpdate(conversationId, String(saved?.id ?? ""), recipients.map((item) => String(item.profile_id)))
+  return json({ message: saved })
 }
 
 
@@ -750,7 +798,9 @@ async function handleForwardChatMessage(body: Record<string, unknown>, profileId
     attachment_size: original.attachment_size,
     forwarded_from_id: original.id,
   }, "return=representation");
-  return json({ message: Array.isArray(inserted) ? inserted[0] : inserted });
+  const saved = Array.isArray(inserted) ? inserted[0] : inserted
+  await broadcastChatUpdate(targetConversationId, String(saved?.id ?? ""))
+  return json({ message: saved });
 }
 
 async function handleUploadChatAttachment(body: Record<string, unknown>, profileId: string): Promise<Response> {
@@ -790,6 +840,7 @@ async function handleUploadChatAttachment(body: Record<string, unknown>, profile
     attachment_size: raw.length,
   }, "return=representation");
   const saved = Array.isArray(inserted) ? inserted[0] : inserted;
+  await broadcastChatUpdate(conversationId, String(saved?.id ?? ""))
   const url = await signedChatAttachment(objectPath);
   return json({ message: { ...saved, attachment_url: url } });
 }
