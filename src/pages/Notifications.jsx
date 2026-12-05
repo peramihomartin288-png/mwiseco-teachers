@@ -65,6 +65,23 @@ export default function Notifications() {
     }
   }
 
+  async function deleteAllRead() {
+    if (!readCount || busyId) return
+    const confirmed = window.confirm(`Una uhakika unataka kufuta taarifa zote ${readCount} ulizokwisha soma? Taarifa hizi zitafutwa moja kwa moja Supabase na haitawezekana kuzirejesha. Zisizosomwa hazitaguswa.`)
+    if (!confirmed) return
+    setBusyId('bulk-delete')
+    setError('')
+    try {
+      await teacherApi.deleteAllReadNotifications(token)
+      await refresh()
+      setFilter('all')
+    } catch (e) {
+      setError(e.message || 'Imeshindikana kufuta taarifa zote zilizosomwa.')
+    } finally {
+      setBusyId('')
+    }
+  }
+
   return (
     <main className="teacher-inbox-page">
       <header className="inbox-masthead">
@@ -96,7 +113,10 @@ export default function Notifications() {
           <div className="inbox-filter-tabs" role="group" aria-label="Chuja taarifa">
             {filters.map(item => <button key={item.id} type="button" className={filter === item.id ? 'selected' : ''} onClick={() => setFilter(item.id)} aria-pressed={filter === item.id}>{item.label}<span>{item.id === 'all' ? notifications.length : item.id === 'unread' ? unread : readCount}</span></button>)}
           </div>
-          <span className="inbox-result-count">{visible.length} taarifa</span>
+          <div className="inbox-controls-actions">
+            <span className="inbox-result-count">{visible.length} taarifa</span>
+            {readCount > 0 && <button type="button" className="inbox-delete-all-action" disabled={Boolean(busyId)} onClick={deleteAllRead}>{busyId === 'bulk-delete' ? 'Inafuta zote…' : `Futa zote zilizosomwa · ${readCount}`}</button>}
+          </div>
         </div>
 
         {!visible.length ? (
