@@ -17,6 +17,9 @@ export default function Settings() {
   const [savingPreferences, setSavingPreferences] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPin, setSavingPin] = useState(false)
+  const [testingPush, setTestingPush] = useState(false)
+  const [pushTestResult, setPushTestResult] = useState('')
+  const [pushTestError, setPushTestError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -69,6 +72,31 @@ export default function Settings() {
     } catch (e) { setError(e.message) } finally { setSavingProfile(false) }
   }
 
+  async function testPushNotifications() {
+    setTestingPush(true)
+    setPushTestResult('')
+    setPushTestError('')
+    try {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('Kivinjari hiki hakitumii Push Notifications. Tumia Chrome au app iliyosakinishwa.')
+      }
+      if (Notification.permission !== 'granted') {
+        throw new Error('Ruhusa ya Notifications haijatolewa. Washa ruhusa kupitia sehemu ya Arifa kwenye ukurasa wa Karibu kwanza.')
+      }
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      if (!subscription) {
+        throw new Error('Kifaa hiki hakijasajiliwa kupokea Push. Rudi ukurasa wa Karibu, kisha bonyeza Unganisha Notifications.')
+      }
+      const result = await teacherApi.pushTest(token)
+      setPushTestResult(`Ombi la Push limekubaliwa: ${result.sent} limetumwa kati ya ${result.subscriptions} usajili wa kifaa. Angalia sehemu ya juu ya simu.`)
+    } catch (e) {
+      setPushTestError(e.message || 'Jaribio la Push limeshindwa. Jaribu tena.')
+    } finally {
+      setTestingPush(false)
+    }
+  }
+
   async function savePin(event) {
     event.preventDefault(); setError(''); setNotice('')
     if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
@@ -87,6 +115,16 @@ export default function Settings() {
       <div className="welcome"><h1 className="page-title">Settings</h1><p className="muted" style={{textAlign:'left'}}>Simamia taarifa za wasifu, masomo unayopendelea kufundisha na usalama wa akaunti.</p></div>
       {error && <p className="alert error">{error}</p>}
       {notice && <p className="alert success">{notice}</p>}
+      <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
+        <h3>Jaribu Push Notifications</h3>
+        <p className="muted">Tuma notification ya majaribio kwenye kifaa hiki ili kuthibitisha kama Push imeunganishwa. Ruhusa ya Notifications na usajili wa kifaa lazima viwe vimewashwa kwanza.</p>
+        {pushTestResult && <p className="alert success" role="status">{pushTestResult}</p>}
+        {pushTestError && <p className="alert error" role="alert">{pushTestError}</p>}
+        <button className="btn-primary" type="button" onClick={testPushNotifications} disabled={testingPush}>
+          {testingPush ? 'Inatuma jaribio…' : '🔔 Jaribu Push Notification'}
+        </button>
+        <p className="muted" style={{fontSize:13,marginTop:10}}>Kumbuka: ujumbe wa mafanikio unathibitisha kuwa huduma ya Push imekubali ombi; hakikisha pia notification imeonekana kwenye simu.</p>
+      </section>
       <section className="panel" style={{background:'var(--surface)',border:'1px solid var(--border)',padding:24,borderRadius:12,marginBottom:20}}>
         <h3>Masomo na Vidato Ninavyofundisha</h3>
         <p className="muted">Chagua masomo kutoka kwenye orodha rasmi ya shule. Unaweza kuongeza masomo mengi na kuchagua vidato zaidi ya kimoja.</p>
