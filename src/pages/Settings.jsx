@@ -99,7 +99,9 @@ export default function Settings() {
 
   async function savePin(event) {
     event.preventDefault(); setError(''); setNotice('')
-    if (!/^\d{4}$/.test(currentPin) || !/^\d{4}$/.test(newPin)) { setError('PIN lazima iwe na tarakimu nne.'); return }
+    if (!/^\d{4}$/.test(currentPin)) { setError('PIN ya sasa lazima iwe na tarakimu nne.'); return }
+    if (!/^\d{4}$/.test(newPin)) { setError('PIN mpya lazima iwe na tarakimu nne.'); return }
+    if (!/^\d{4}$/.test(confirmPin)) { setError('Thibitisha PIN mpya kwa tarakimu nne.'); return }
     if (newPin !== confirmPin) { setError('PIN mpya na uthibitisho wake havifanani.'); return }
     if (currentPin === newPin) { setError('PIN mpya lazima iwe tofauti na ya sasa.'); return }
     setSavingPin(true)
