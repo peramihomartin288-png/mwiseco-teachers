@@ -94,17 +94,34 @@ self.addEventListener('notificationclick', (event) => {
   const path = String(event.notification.data?.url || '/taarifa')
   const safePath = path.startsWith('/') && !path.startsWith('//') ? path : '/taarifa'
   const target = new URL(safePath, self.location.origin).href
+
   event.waitUntil((async () => {
+    // On Android, opening a same-origin URL inside the installed PWA's
+    // manifest scope lets Chrome route the launch to the standalone app.
+    // Do this before selecting an arbitrary matching browser tab.
+    try {
+      const opened = await self.clients.openWindow(target)
+      if (opened) return await opened.focus()
+    } catch (error) {
+      console.warn('Could not launch installed app window; trying an existing window.', error)
+    }
+
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const appWindow = windows.find((client) => client.url.startsWith(self.location.origin) && 'focus' in client)
+    const appWindow = windows.find((client) => {
+      try {
+        return new URL(client.url).origin === self.location.origin && 'focus' in client
+      } catch {
+        return false
+      }
+    })
     if (appWindow) {
       try {
         await appWindow.navigate(target)
         return await appWindow.focus()
       } catch (error) {
-        console.warn('Could not navigate existing app window; opening a new one.', error)
+        console.warn('Could not navigate existing app window.', error)
       }
     }
-    return self.clients.openWindow(target)
+    return undefined
   })())
 })
