@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { teacherApi } from '../services/teacherApi.js'
 import { supabase } from '../lib/supabase.js'
@@ -13,6 +13,18 @@ function timeLabel(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleTimeString('sw-TZ', { hour: '2-digit', minute: '2-digit' })
+}
+
+function dayLabel(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const key = date.toLocaleDateString('en-CA')
+  if (key === today.toLocaleDateString('en-CA')) return 'Leo'
+  if (key === yesterday.toLocaleDateString('en-CA')) return 'Jana'
+  return date.toLocaleDateString('sw-TZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 function Avatar({ name, image, small = false }) {
@@ -30,6 +42,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([])
   const [message, setMessage] = useState('')
   const [search, setSearch] = useState('')
+  const [inboxFilter, setInboxFilter] = useState('all')
   const [showHidden, setShowHidden] = useState(false)
   const [showPeople, setShowPeople] = useState(false)
   const [showGroup, setShowGroup] = useState(false)
@@ -162,6 +175,15 @@ export default function Chat() {
   const filteredPeople = useMemo(() => people.filter(person =>
     [person.full_name, person.subject, person.role].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [people, search])
+
+  const visibleConversations = useMemo(() => filteredConversations.filter(item => {
+    if (inboxFilter === 'unread') return Number(item.unread_count) > 0
+    if (inboxFilter === 'groups') return item.conversation_type === 'group'
+    if (inboxFilter === 'direct') return item.conversation_type === 'direct'
+    return true
+  }), [filteredConversations, inboxFilter])
+
+  const unreadTotal = useMemo(() => conversations.reduce((total, item) => total + Number(item.unread_count || 0), 0), [conversations])
 
   const renderConversationRow = item => <button key={item.id} className={`chat-conversation-row ${selected?.id === item.id ? 'selected' : ''}`} onClick={() => { setSelected(item); setShowPeople(false); setShowGroup(false) }}>
     <Avatar name={item.display_title} image={item.display_image} />
@@ -367,8 +389,11 @@ export default function Chat() {
     <div className={`chat-workspace ${selected ? 'has-selection' : ''}`}>
       <aside className={`chat-inbox ${selected ? 'mobile-hidden' : ''}`}>
         <div className="chat-inbox-top">
-          <div className="chat-inbox-title"><strong>Ujumbe</strong><span>{conversations.length}</span></div>
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Tafuta mazungumzo au mwalimu..." aria-label="Tafuta chat" />
+          <div className="chat-inbox-title"><strong>Ujumbe</strong><span>{conversations.length} chat</span>{unreadTotal > 0 && <span className="chat-inbox-unread-total">{unreadTotal} mpya</span>}</div>
+          <label className="chat-inbox-search"><span aria-hidden="true">⌕</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Tafuta mwalimu au ujumbe..." aria-label="Tafuta chat" /><kbd>⌕</kbd></label>
+          <nav className="chat-filter-tabs" aria-label="Chuja mazungumzo">
+            {[['all','Zote'],['unread','Hazijasomwa'],['groups','Makundi'],['direct','Binafsi']].map(([value,label]) => <button key={value} type="button" className={inboxFilter === value ? 'active' : ''} aria-pressed={inboxFilter === value} onClick={() => setInboxFilter(value)}>{label}{value === 'unread' && unreadTotal > 0 && <span>{unreadTotal > 99 ? '99+' : unreadTotal}</span>}</button>)}
+          </nav>
           <div className="chat-inbox-actions">
             <button className={showPeople ? 'active' : ''} onClick={() => { setShowPeople(value => !value); setShowGroup(false) }}>＋ Chat mpya</button>
             <button onClick={() => { setShowGroup(true); setShowPeople(false) }}>＋ Kundi</button>
@@ -396,13 +421,13 @@ export default function Chat() {
           {!filteredPeople.length && <div className="chat-empty-small">Hakuna mwalimu aliyepatikana.</div>}
         </div> : <div className="chat-conversation-list">
           {loading ? <div className="chat-empty-small">Inapakia mazungumzo…</div> : <>
-            {filteredConversations.filter(item => item.group_scope === 'all').map(renderConversationRow)}
-            {filteredConversations.some(item => item.group_scope === 'subject') && <div className="chat-list-label">MAGROUP YA MASOMO</div>}
-            {filteredConversations.filter(item => item.group_scope === 'subject').map(renderConversationRow)}
-            {filteredConversations.some(item => !item.group_scope) && <div className="chat-list-label">MAZUNGUMZO BINAFSI NA MAKUNDI MENGINE</div>}
-            {filteredConversations.filter(item => !item.group_scope).map(renderConversationRow)}
+            {visibleConversations.filter(item => item.group_scope === 'all').map(renderConversationRow)}
+            {visibleConversations.some(item => item.group_scope === 'subject') && <div className="chat-list-label">MAGROUP YA MASOMO</div>}
+            {visibleConversations.filter(item => item.group_scope === 'subject').map(renderConversationRow)}
+            {visibleConversations.some(item => !item.group_scope) && <div className="chat-list-label">MAZUNGUMZO MENGINE</div>}
+            {visibleConversations.filter(item => !item.group_scope).map(renderConversationRow)}
           </>}
-          {!loading && !filteredConversations.length && <div className="chat-empty-small">{showHidden ? 'Hakuna chat zilizofichwa.' : 'Bado hakuna mazungumzo. Anzisha chat mpya na mwalimu mwenzako.'}</div>}
+          {!loading && !visibleConversations.length && <div className="chat-empty-small">{showHidden ? 'Hakuna chat zilizofichwa.' : inboxFilter === 'unread' ? 'Hakuna ujumbe mpya ambao haujasomwa.' : search ? 'Hakuna mazungumzo yanayolingana na utafutaji.' : 'Bado hakuna mazungumzo. Anzisha chat mpya na mwalimu mwenzako.'}</div>}
         </div>}
       </aside>
 
@@ -419,10 +444,14 @@ export default function Chat() {
             <div className="chat-privacy-note"><span>🔒</span> Mazungumzo haya ni kwa washiriki wa chat hii pekee.</div>
             {messages.some(item => item.is_pinned) && <div className="chat-pinned-banner">📌 Ujumbe uliobandikwa: {messages.find(item => item.is_pinned)?.body}</div>}
             {searchResults.length > 0 && <div className="chat-search-results"><strong>Matokeo ya utafutaji: {searchResults.length}</strong>{searchResults.map(hit => <button key={hit.id} onClick={() => setMessageSearch('')}>{hit.body}</button>)}</div>}
-            {messages.map(item => {
-              if (item.message_type === 'system') return <div key={item.id} className="chat-system-message">{item.body}</div>
+            {messages.map((item, index) => {
+              const currentDay = new Date(item.created_at).toLocaleDateString('en-CA')
+              const previousDay = index > 0 ? new Date(messages[index - 1].created_at).toLocaleDateString('en-CA') : ''
+              const showDay = index === 0 || currentDay !== previousDay
+              const separator = showDay ? <div className="chat-day-divider"><span>{dayLabel(item.created_at)}</span></div> : null
+              if (item.message_type === 'system') return <Fragment key={item.id}>{separator}<div className="chat-system-message">{item.body}</div></Fragment>
               const own = item.sender_profile_id === teacher?.id
-              return <article key={item.id} className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
+              return <Fragment key={item.id}>{separator}<article className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
                   {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">{item.sender_name || "Mwalimu"}</strong>}
                   {item.forwarded_from_id && <small className="chat-forwarded">↗ Imesambazwa</small>}
@@ -444,7 +473,7 @@ export default function Chat() {
                     </select>
                   </div>
                 </div>
-              </article>
+              </article></Fragment>
             })}
             <div ref={bottomRef} />
           </div>
