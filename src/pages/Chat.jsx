@@ -57,6 +57,7 @@ export default function Chat() {
   const [messageSearch, setMessageSearch] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [recording, setRecording] = useState(false)
+  const [openMessageActionsId, setOpenMessageActionsId] = useState(null)
   const fileInputRef = useRef(null)
   const recorderRef = useRef(null)
   const recordingChunksRef = useRef([])
@@ -461,17 +462,45 @@ export default function Chat() {
                   {item.message_type === 'file' && item.attachment_url && <a className="chat-file-link" href={item.attachment_url} target="_blank" rel="noreferrer">📎 {item.attachment_name || item.body} <small>{item.attachment_size ? (item.attachment_size / 1048576).toFixed(2) + ' MB' : ''}</small></a>}
                   <p>{item.body}</p>
                   {item.reactions?.length > 0 && <div className="chat-reactions">{item.reactions.map(reaction => <button key={reaction.emoji} className={reaction.reacted_by_me ? 'mine' : ''} onClick={() => toggleReaction(item, reaction.emoji)}>{reaction.emoji} {reaction.count}</button>)}</div>}
-                  <time>{timeLabel(item.created_at)}{item.edited_at ? ' • imehaririwa' : ''}{item.is_pinned ? ' • 📌' : ''}</time>
-                  <div className="chat-message-actions">
-                    {['👍','❤️','😂','🙏'].map(emoji => <button key={emoji} title={`React ${emoji}`} onClick={() => toggleReaction(item, emoji)}>{emoji}</button>)}
-                    <button title="Jibu" onClick={() => { setReplyTo(item); setEditingId(null); inputRef.current?.focus() }}>↩</button>
-                    <button title={item.is_pinned ? 'Ondoa pin' : 'Bandika'} onClick={() => togglePin(item)}>📌</button>
-                    {own && item.message_type === 'text' && !item.deleted_at && <button title="Hariri" onClick={() => startEdit(item)}>✎</button>}
-                    {own && !item.deleted_at && <button title="Futa" onClick={() => deleteMessage(item)}>🗑</button>}
-                    <select title="Forward" defaultValue="" onChange={event => { forwardMessage(item, event.target.value); event.target.value = '' }}>
-                      <option value="">↗</option>{conversations.filter(chat => chat.id !== selected.id).map(chat => <option key={chat.id} value={chat.id}>{chat.display_title}</option>)}
-                    </select>
+                  <div className="chat-message-meta">
+                    <time>{timeLabel(item.created_at)}{item.edited_at ? ' · imehaririwa' : ''}{item.is_pinned ? ' · 📌' : ''}</time>
+                    <button
+                      type="button"
+                      className="chat-message-menu-trigger"
+                      aria-label="Vitendo vya ujumbe"
+                      aria-expanded={openMessageActionsId === item.id}
+                      onClick={() => setOpenMessageActionsId(current => current === item.id ? null : item.id)}
+                    >⋮</button>
                   </div>
+                  {openMessageActionsId === item.id && <div className="chat-message-actions-menu" role="group" aria-label="Vitendo vya ujumbe">
+                    <div className="chat-action-reactions" aria-label="Weka reaction">
+                      {['👍','❤️','😂','🙏'].map(emoji => <button type="button" key={emoji} aria-label={`Reaction ${emoji}`} onClick={() => { setOpenMessageActionsId(null); toggleReaction(item, emoji) }}>{emoji}</button>)}
+                    </div>
+                    <button type="button" onClick={() => { setOpenMessageActionsId(null); setReplyTo(item); setEditingId(null); inputRef.current?.focus() }}>
+                      <span>↩</span> Jibu ujumbe
+                    </button>
+                    <button type="button" onClick={() => { setOpenMessageActionsId(null); togglePin(item) }}>
+                      <span>📌</span> {item.is_pinned ? 'Ondoa pin' : 'Bandika ujumbe'}
+                    </button>
+                    {own && item.message_type === 'text' && !item.deleted_at && <button type="button" onClick={() => { setOpenMessageActionsId(null); startEdit(item) }}>
+                      <span>✎</span> Hariri ujumbe
+                    </button>}
+                    <label className="chat-forward-control">
+                      <span>↗</span>
+                      <span>Sambaza kwenye</span>
+                      <select aria-label="Chagua chat ya kusambaza" defaultValue="" onChange={event => {
+                        const targetId = event.target.value
+                        if (targetId) forwardMessage(item, targetId)
+                        setOpenMessageActionsId(null)
+                      }}>
+                        <option value="">Chagua mazungumzo…</option>
+                        {conversations.filter(chat => chat.id !== selected.id).map(chat => <option key={chat.id} value={chat.id}>{chat.display_title}</option>)}
+                      </select>
+                    </label>
+                    {own && !item.deleted_at && <button type="button" className="chat-action-danger" onClick={() => { setOpenMessageActionsId(null); deleteMessage(item) }}>
+                      <span>⌫</span> Futa ujumbe
+                    </button>}
+                  </div>}
                 </div>
               </article></Fragment>
             })}
