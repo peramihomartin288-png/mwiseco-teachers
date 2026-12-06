@@ -222,3 +222,56 @@
  .chat-replying-to{margin:0 7px;padding:8px 40px 8px 11px}
 }
 @media(prefers-reduced-motion:reduce){.chat-conversation-row,.chat-person-row,.chat-message-actions{transition:none}}
+
+
+/* WhatsApp-inspired conversation mode: prioritize the active conversation */
+.chat-page:has(.chat-workspace.has-selection) .chat-page-heading,
+.chat-page:has(.chat-workspace.has-selection) > .chat-footer-note{display:none}
+.chat-page:has(.chat-workspace.has-selection){gap:0;min-height:calc(100dvh - 88px)}
+.chat-workspace.has-selection{display:block;min-height:calc(100dvh - 104px);max-height:none;height:calc(100dvh - 104px);border-radius:14px;overflow:hidden}
+.chat-workspace.has-selection .chat-thread{height:100%;min-height:0;background-color:#efeae2;background-image:radial-gradient(rgba(80,95,80,.055) .7px,transparent .7px);background-size:16px 16px}
+.chat-workspace.has-selection .chat-thread-header{height:66px;flex-basis:66px;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:0 1px 3px rgba(0,0,0,.05);z-index:2}
+.chat-workspace.has-selection .chat-thread-header .chat-avatar{box-shadow:0 0 0 2px rgba(22,163,74,.12)}
+.chat-workspace.has-selection .chat-thread-title strong{font-size:14px;font-weight:750}
+.chat-workspace.has-selection .chat-thread-title small{font-size:10px}
+.chat-workspace.has-selection .chat-thread-body{gap:7px;padding:18px clamp(12px,3vw,34px);background:transparent}
+.chat-workspace.has-selection .chat-privacy-note{background:#fff8d7;border:0;color:#6b6250;box-shadow:0 1px 1px rgba(0,0,0,.04);padding:7px 13px}
+.chat-workspace.has-selection .chat-day-divider{align-self:center;margin:10px 0 7px}
+.chat-workspace.has-selection .chat-day-divider span{background:#fff;padding:6px 13px;border-radius:9px;box-shadow:0 1px 2px rgba(0,0,0,.08);font-size:10px;color:#66716a}
+.chat-workspace.has-selection .chat-bubble-wrap{margin:1px 0}
+.chat-workspace.has-selection .chat-bubble{position:relative;max-width:min(78%,620px);padding:8px 10px 6px;background:#fff;border:0;border-radius:9px;box-shadow:0 1px 1px rgba(0,0,0,.10);color:#202c33}
+.chat-workspace.has-selection .chat-bubble-wrap.other .chat-bubble{border-top-left-radius:3px}
+.chat-workspace.has-selection .chat-bubble-wrap.own .chat-bubble{background:#d9fdd3;border:0;border-top-right-radius:3px;color:#202c33}
+.chat-workspace.has-selection .chat-bubble p{font-size:13px;line-height:1.45;color:#202c33}
+.chat-workspace.has-selection .chat-bubble time{display:inline;float:right;margin:7px 0 0 12px;color:#718078;font-size:9px}
+.chat-workspace.has-selection .chat-sender-name{color:#168b67;font-size:11px;font-weight:700}
+.chat-workspace.has-selection .chat-message-actions{justify-content:flex-end;gap:1px;margin-top:4px;padding-top:3px;border-top:1px solid rgba(30,50,40,.08);opacity:.42}
+.chat-workspace.has-selection .chat-message-actions button,.chat-workspace.has-selection .chat-message-actions select{color:#60736b;font-size:10px;min-width:22px;padding:2px 4px}
+.chat-workspace.has-selection .chat-bubble:hover .chat-message-actions{opacity:1}
+.chat-workspace.has-selection .chat-reactions button{background:#fff;border-color:rgba(60,80,70,.14);color:#31423a}
+.chat-workspace.has-selection .chat-composer{gap:8px;padding:10px 12px;background:var(--surface);border-top:1px solid var(--border);align-items:center}
+.chat-workspace.has-selection .chat-composer textarea{min-height:44px;max-height:120px;background:var(--surface-hover);border:0;border-radius:22px;padding:12px 16px;color:var(--text)}
+.chat-workspace.has-selection .chat-composer .chat-attach-button{background:var(--surface-hover);border:0}
+.chat-workspace.has-selection .chat-composer button[type=submit]{width:43px;height:43px;background:#159b72;color:#fff;border:0;font-size:19px}
+.chat-workspace.has-selection .chat-composer-hint{background:var(--surface);padding:0 14px 7px}
+.chat-workspace.has-selection .chat-audio-player{width:min(290px,68vw);max-width:100%;height:40px;border-radius:20px}
+.chat-workspace.has-selection .chat-file-link{background:#f3f6f4;color:#26352e;border-color:#e0e8e2}
+.chat-workspace.has-selection .chat-pinned-banner{background:#fff8d7;color:#645c48;border:0}
+@media(max-width:760px){
+ .chat-page:has(.chat-workspace.has-selection){min-height:calc(100dvh - 72px)}
+ .chat-workspace.has-selection{height:calc(100dvh - 78px);min-height:calc(100dvh - 78px);max-height:none;border-radius:0;border-left:0;border-right:0}
+ .chat-workspace.has-selection .chat-thread{height:100%;width:100%}
+ .chat-workspace.has-selection .chat-thread-header{height:60px;flex-basis:60px;gap:6px;padding:0 8px}
+ .chat-workspace.has-selection .chat-thread-title{max-width:none;flex:1}
+ .chat-workspace.has-selection .chat-thread-title strong{font-size:13px}
+ .chat-workspace.has-selection .chat-message-search{width:27%;min-width:72px;padding:7px 6px;font-size:9px}
+ .chat-workspace.has-selection .chat-hide-button{padding:7px 6px;font-size:9px;border-radius:8px}
+ .chat-workspace.has-selection .chat-thread-body{padding:12px 9px;gap:6px}
+ .chat-workspace.has-selection .chat-bubble{max-width:88%;padding:7px 9px 5px}
+ .chat-workspace.has-selection .chat-bubble p{font-size:13px}
+ .chat-workspace.has-selection .chat-message-actions{opacity:.72;flex-wrap:wrap}
+ .chat-workspace.has-selection .chat-message-actions button{padding:3px;min-width:22px}
+ .chat-workspace.has-selection .chat-composer{padding:8px 7px 5px;gap:5px}
+ .chat-workspace.has-selection .chat-composer textarea{min-height:42px;padding:10px 13px;font-size:13px}
+ .chat-workspace.has-selection .chat-composer-hint{display:none}
+}
