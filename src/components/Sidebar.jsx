@@ -11,6 +11,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
     { path: '/taarifa', label: 'Taarifa', icon: '♧', group: 'MAWASILIANO' },
     { path: '/chat', label: 'Teachers Chat', icon: '▤', group: 'MAWASILIANO' },
     { path: '/academic-hub', label: 'Academic Hub', icon: '⌂', group: 'RASILIMALI' },
+    { path: '/malipo', label: 'Malipo na Subscription', icon: '¤', group: 'AKAUNTI' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '◎', group: 'AKAUNTI' },
     { path: '/settings', label: 'Settings', icon: '⚙', group: 'AKAUNTI' },
   ]
