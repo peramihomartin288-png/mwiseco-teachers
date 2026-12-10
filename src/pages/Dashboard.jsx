@@ -18,6 +18,21 @@ export default function Dashboard() {
   const today = new Intl.DateTimeFormat('sw-TZ', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(new Date())
   const subjectCount = String(teacher?.subject || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean).length
 
+  if (!loading && data?.subscription_active === false) {
+    return (
+      <main className="pro-dashboard" style={{ minHeight: '70vh', display: 'grid', placeItems: 'center' }}>
+        <section style={{ width: 'min(100%, 680px)', padding: 'clamp(24px, 5vw, 42px)', borderRadius: 24, border: '1px solid rgba(239,68,68,.28)', background: 'var(--card, #fff)', textAlign: 'center', boxShadow: '0 18px 55px rgba(15,23,42,.12)' }}>
+          <div style={{ fontSize: 48, marginBottom: 12 }} aria-hidden="true">🔒</div>
+          <span style={{ color: '#dc2626', fontWeight: 800, letterSpacing: 1.5, fontSize: 12 }}>MWISECO TEACHER PORTAL</span>
+          <h1 style={{ fontSize: 'clamp(26px, 5vw, 38px)', fontWeight: 900, margin: '10px 0', color: 'var(--text-primary, #0f172a)' }}>AKAUNTI YAKO IMEFUNGWA</h1>
+          <p style={{ color: 'var(--text-secondary, #64748b)', lineHeight: 1.7, maxWidth: 520, margin: '0 auto 22px' }}>Muda wa usajili umeisha au bado hujalipia kifurushi. Unaweza kufungua dashibodi hii na ukurasa wa malipo pekee mpaka malipo yatakapothibitishwa.</p>
+          <Link to="/malipo" className="pro-btn-light" style={{ display: 'inline-flex', justifyContent: 'center', background: '#2563eb', color: '#fff', padding: '13px 24px', borderRadius: 12, fontWeight: 800 }}>LIPIA SASA <span>→</span></Link>
+          <p style={{ marginTop: 18, fontSize: 12, color: 'var(--text-secondary, #64748b)' }}>Akaunti itafunguliwa moja kwa moja baada ya uthibitisho salama wa malipo.</p>
+        </section>
+      </main>
+    )
+  }
+
   return (
     <main className="pro-dashboard">
       <header className="pro-dash-header">
