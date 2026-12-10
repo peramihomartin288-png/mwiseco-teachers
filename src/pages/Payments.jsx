@@ -11,7 +11,7 @@ const styles = {
 }
 
 function formatMoney(value) {
-  return 'TSh ' + Number(value || 0).toLocaleString('en-TZ')
+  return ''TSh ' + Number(value || 0).toLocaleString('en-TZ')
 }
 
 function formatRemaining(endsAt, now) {
@@ -24,9 +24,8 @@ function formatRemaining(endsAt, now) {
 }
 
 export default function Payments() {
-  const { teacher, token } = useOutletContext()
+  const { token } = useOutletContext()
   const [plans, setPlans] = useState([])
-  const [recipient, setRecipient] = useState('Martin Isaya Peramiho')
   const [selectedPlan, setSelectedPlan] = useState('')
   const [phone, setPhone] = useState('')
   const [status, setStatus] = useState(null)
@@ -63,7 +62,6 @@ export default function Payments() {
         invokePayment({ action: 'status' }),
       ])
       setPlans(planData.plans || [])
-      setRecipient(planData.recipient || 'Martin Isaya Peramiho')
       setSelectedPlan(current => current || planData.plans?.[0]?.code || '')
       setStatus(statusData)
     } catch (err) {
@@ -108,9 +106,9 @@ export default function Payments() {
   return (
     <section style={styles.page}>
       <div style={{ marginBottom: 22 }}>
-        <p style={{ ...styles.muted, fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: 'uppercase' }}>Akaunti na usajili</p>
-        <h1 style={{ margin: '6px 0', fontSize: 28, fontWeight: 850 }}>Malipo na Subscription</h1>
-        <p style={styles.muted}>Simamia kifurushi chako cha Mwiseco Teacher.</p>
+        <p style={{ ...styles.muted, fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: 'uppercase' }}>MWISECO TEACHER</p>
+        <h1 style={{ margin: '6px 0', fontSize: 28, fontWeight: 850 }}>Malipo ya Akaunti</h1>
+        <p style={styles.muted}>Chagua kifurushi na uendelee na malipo yako kwa usalama.</p>
       </div>
 
       <div style={{ ...styles.panel, marginBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -124,12 +122,6 @@ export default function Payments() {
         <button type="button" style={{ ...styles.button, background: '#334155' }} onClick={refresh} disabled={loading}>Angalia hali</button>
       </div>
 
-      <div style={{ ...styles.panel, marginBottom: 18 }}>
-        <div style={{ ...styles.muted, fontSize: 12, marginBottom: 5 }}>LIPA KWA JINA</div>
-        <div style={{ fontSize: 22, fontWeight: 850 }}>{recipient}</div>
-        <p style={{ ...styles.muted, fontSize: 12, margin: '6px 0 0' }}>Namba ya mpokeaji haionyeshwi kwenye ukurasa huu.</p>
-      </div>
-
       <div style={{ ...styles.panel }}>
         <h2 style={{ margin: '0 0 14px', fontSize: 19, fontWeight: 800 }}>Chagua kifurushi</h2>
         {loading && <p style={styles.muted}>Inapakia vifurushi…</p>}
@@ -139,28 +131,28 @@ export default function Payments() {
               {plans.map(plan => (
                 <label key={plan.code} style={{ display: 'block', cursor: 'pointer', border: selectedPlan === plan.code ? '2px solid #3b82f6' : '1px solid var(--border, #475569)', borderRadius: 14, padding: 15 }}>
                   <input type="radio" name="plan" value={plan.code} checked={selectedPlan === plan.code} onChange={() => setSelectedPlan(plan.code)} />
-                  <div style={{ marginTop: 9, fontWeight: 750 }}>{plan.duration_months === 12 ? 'Annual' : 'Terminal'}</div>
+                  <div style={{ marginTop: 9, fontWeight: 750 }}>{plan.duration_months === 12 ? 'Mwaka' : 'Muhula'}</div>
                   <div style={{ fontSize: 25, fontWeight: 900, marginTop: 4 }}>{formatMoney(plan.amount_tzs)}</div>
-                  <div style={{ ...styles.muted, fontSize: 12 }}>{plan.duration_months} months</div>
+                  <div style={{ ...styles.muted, fontSize: 12 }}>{plan.duration_months} miezi</div>
                 </label>
               ))}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12, marginTop: 20 }}>
               <label style={{ display: 'grid', gap: 7, fontSize: 13, fontWeight: 700 }}>
-                Namba yako ya simu ya kulipia
+                Namba ya simu ya malipo
                 <input style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
               </label>
             </div>
 
             <button type="submit" style={{ ...styles.button, marginTop: 18, width: '100%' }} disabled={submitting || !selectedPlan || !phone.trim()}>
-              {submitting ? 'Inatuma ombi…' : 'Endelea kulipa kupitia Dvary Pay'}
+              {submitting ? 'Inatuma ombi…' : 'LIPA SALAMA'}
             </button>
           </form>
         )}
         {message && <p role="status" style={{ marginTop: 14, color: '#16a34a', fontWeight: 700 }}>{message}</p>}
         {error && <p role="alert" style={{ marginTop: 14, color: '#ef4444', fontWeight: 700 }}>{error}</p>}
-        <p style={{ ...styles.muted, fontSize: 11, marginTop: 16 }}>Malipo yataanzishwa kwa simu uliyoingiza. Subscription huongezwa baada ya Dvary Pay kuthibitisha malipo kupitia webhook salama.</p>
+        <p style={{ ...styles.muted, fontSize: 11, marginTop: 16 }}>Malipo yanathibitishwa moja kwa moja baada ya taarifa salama kutoka kwa mtoa huduma wa malipo.</p>
       </div>
     </section>
   )
