@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Ensure only the newest main-branch build can publish production.
+concurrency:
+  group: mwiseco-teachers-production
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
