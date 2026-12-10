@@ -14,6 +14,15 @@ function formatMoney(value) {
   return 'TSh ' + Number(value || 0).toLocaleString('en-TZ')
 }
 
+function formatRemaining(endsAt, now) {
+  const total = Math.max(0, new Date(endsAt).getTime() - now)
+  const days = Math.floor(total / 86400000)
+  const hours = Math.floor((total % 86400000) / 3600000)
+  const minutes = Math.floor((total % 3600000) / 60000)
+  const seconds = Math.floor((total % 60000) / 1000)
+  return `${days} siku · ${hours} saa · ${minutes} dakika · ${seconds} sekunde`
+}
+
 export default function Payments() {
   const { teacher, token } = useOutletContext()
   const [plans, setPlans] = useState([])
@@ -25,6 +34,7 @@ export default function Payments() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [clock, setClock] = useState(Date.now())
 
   const invokePayment = useCallback(async (body) => {
     if (!supabase) throw new Error('Supabase haijaunganishwa.')
@@ -64,6 +74,10 @@ export default function Payments() {
   }, [invokePayment])
 
   useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   async function startPayment(event) {
     event.preventDefault()
@@ -104,6 +118,7 @@ export default function Payments() {
           <div style={{ ...styles.muted, fontSize: 12 }}>Hali ya subscription</div>
           <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
           {active && <div style={{ ...styles.muted, fontSize: 13, marginTop: 5 }}>Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
+          {active && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(34,197,94,.10)', color: '#16a34a', fontWeight: 800, fontSize: 14 }}>Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
           {!active && <div style={{ ...styles.muted, fontSize: 13, marginTop: 5 }}>Lipa kifurushi ili huduma yako iwe hai.</div>}
         </div>
         <button type="button" style={{ ...styles.button, background: '#334155' }} onClick={refresh} disabled={loading}>Angalia hali</button>
