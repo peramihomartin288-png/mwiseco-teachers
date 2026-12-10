@@ -652,7 +652,7 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
     "chat_participants?select=profile_id&conversation_id=eq." + encodeURIComponent(conversationId) +
     "&profile_id=neq." + encodeURIComponent(profileId),
   );
-  const sender = (await rows("profiles?select=full_name&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
+  const sender = (await rows("profiles?select=full_name,image_url&id=eq." + encodeURIComponent(profileId) + "&limit=1"))[0];
   const notificationResults = await Promise.allSettled(recipients.map((recipient) => {
     const recipientId = String(recipient.profile_id)
     return write("staff_notifications", "POST", {
@@ -679,6 +679,11 @@ async function handleSendChatMessage(body: Record<string, unknown>, profileId: s
       const delivery = await sendPush("teacher", {
         title: String(sender?.full_name ?? "Mwalimu"),
         body: message.slice(0, 160),
+        // Android may show this as the expanded notification image.
+        // Keep the small icon branded with the school app.
+        image: typeof sender?.image_url === "string" && sender.image_url.startsWith("https://")
+          ? sender.image_url.slice(0, 2048)
+          : "",
         // Deep-link to the exact conversation when the teacher taps the system notification.
         url: "/chat?conversationId=" + encodeURIComponent(conversationId) +
           "&messageId=" + encodeURIComponent(String(saved?.id ?? "")),
