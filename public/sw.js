@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mwiseco-teachers-shell-v3';
+const CACHE_NAME = 'mwiseco-teachers-shell-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/pwa-icon.svg'];
 const API_PREFIXES = [
   '/rest/v1/',
@@ -49,16 +49,15 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
+      fetch(request)
+        .then((response) => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
-        });
-      })
+        })
+        .catch(async () => (await caches.match(request)) || Response.error())
     );
   }
 });
