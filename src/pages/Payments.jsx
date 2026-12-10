@@ -122,7 +122,9 @@ export default function Payments() {
             <div className="status-value">{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
             {active && <div className="payment-muted">Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
             {active && <div className="payment-countdown">Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
-            {!active && <div className="payment-muted">Lipa kifurushi ili huduma yako iwe hai.</div>}
+            {active && (new Date(status.subscription.ends_at).getTime() - clock) <= 7 * 86400000 && <div className="payment-expiry-warning" role="status">Subscription yako inakaribia kuisha. Fanya upya malipo kabla muda haujaisha.</div>}
+            {status?.pending_order && <div className="payment-pending-notice" role="status">Una malipo yanayosubiri uthibitisho. Hali itaendelea kusasishwa baada ya Dvary Pay kutuma uthibitisho.</div>}
+            {!active && !status?.pending_order && <div className="payment-muted">Lipa kifurushi ili huduma yako iwe hai.</div>}
           </div>
           <button type="button" className="payment-refresh" onClick={refresh} disabled={loading}>Angalia hali</button>
         </div>
