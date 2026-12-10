@@ -10,6 +10,7 @@ import Payments from './pages/Payments.jsx'
 import Layout from './components/Layout.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Welcome from './pages/Welcome.jsx'
 import Requests from './pages/Requests.jsx'
 import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
@@ -171,7 +172,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<ProtectedRoute session={session} />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<Welcome teacher={session.teacher} token={session.token} />} />
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/malipo" element={<Payments />} />
