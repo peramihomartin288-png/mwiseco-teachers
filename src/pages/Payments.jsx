@@ -11,7 +11,7 @@ const styles = {
 }
 
 function formatMoney(value) {
-  return ''TSh ' + Number(value || 0).toLocaleString('en-TZ')
+  return 'TSh ' + Number(value || 0).toLocaleString('en-TZ')
 }
 
 function formatRemaining(endsAt, now) {
