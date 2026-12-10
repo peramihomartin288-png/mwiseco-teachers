@@ -34,6 +34,8 @@ export default function Payments() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [clock, setClock] = useState(Date.now())
+  const [history, setHistory] = useState([])
+  const [receipt, setReceipt] = useState(null)
 
   const invokePayment = useCallback(async (body) => {
     if (!supabase) throw new Error('Supabase haijaunganishwa.')
@@ -57,13 +59,15 @@ export default function Payments() {
     setLoading(true)
     setError('')
     try {
-      const [planData, statusData] = await Promise.all([
+      const [planData, statusData, historyData] = await Promise.all([
         invokePayment({ action: 'plans', app: 'teacher' }),
         invokePayment({ action: 'status' }),
+        invokePayment({ action: 'history' }),
       ])
       setPlans(planData.plans || [])
       setSelectedPlan(current => current || planData.plans?.[0]?.code || '')
       setStatus(statusData)
+      setHistory(historyData.orders || [])
     } catch (err) {
       setError(err.message || 'Imeshindikana kupakia taarifa za malipo.')
     } finally {
@@ -74,7 +78,36 @@ export default function Payments() {
   useEffect(() => { refresh() }, [refresh])
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000)
-    return (
+    return () => window.clearInterval(timer)
+  }, [])
+
+  async function startPayment(event) {
+    event.preventDefault()
+    setSubmitting(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await invokePayment({
+        action: 'create_order',
+        plan_code: selectedPlan,
+        payer_phone: phone,
+      })
+      if (result.checkout_url) {
+        window.location.assign(result.checkout_url)
+        return
+      }
+      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo kwenye checkout ya Dvary Pay.')
+      await refresh()
+    } catch (err) {
+      setError(err.message || 'Imeshindikana kuanzisha malipo.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const active = status?.active && status?.subscription
+
+  return (
     <section className="payment-page" style={{ color: 'var(--text-primary, #e5e7eb)' }}>
       <header className="payment-hero">
         <div className="eyebrow">MWISECO TEACHER · AKAUNTI</div>
@@ -82,27 +115,27 @@ export default function Payments() {
         <p>Chagua kifurushi chako na ulipie huduma ya MWISECO Teacher kwa njia salama.</p>
       </header>
 
-      <section className="payment-status" style={{ marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <section className="payment-status">
+        <div className="payment-status-row">
           <div>
             <div className="status-label">Hali ya subscription</div>
             <div className="status-value">{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
-            {active && <div style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: 12, marginTop: 6 }}>Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
-            {active && <div style={{ marginTop: 11, padding: '11px 13px', borderRadius: 12, background: 'rgba(34,197,94,.10)', color: '#16a34a', fontWeight: 800, fontSize: 13 }}>Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
-            {!active && <div style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: 12, marginTop: 6 }}>Lipa kifurushi ili huduma yako iwe hai.</div>}
+            {active && <div className="payment-muted">Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
+            {active && <div className="payment-countdown">Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
+            {!active && <div className="payment-muted">Lipa kifurushi ili huduma yako iwe hai.</div>}
           </div>
-          <button type="button" className="payment-refresh" style={{ ...styles.button, background: '#334155' }} onClick={refresh} disabled={loading}>Angalia hali</button>
+          <button type="button" className="payment-refresh" onClick={refresh} disabled={loading}>Angalia hali</button>
         </div>
       </section>
 
       <section className="payment-plans">
-        <h2 style={{ margin: '0 0 16px', fontWeight: 850 }}>Chagua kifurushi</h2>
+        <h2>Chagua kifurushi</h2>
         {loading && <p style={styles.muted}>Inapakia vifurushi…</p>}
         {!loading && (
           <form onSubmit={startPayment}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 12 }}>
+            <div className="payment-plan-grid">
               {plans.map(plan => (
-                <label key={plan.code} className="payment-plan">
+                <label key={plan.code} className={`payment-plan ${selectedPlan === plan.code ? 'selected' : ''}`}>
                   <input type="radio" name="plan" value={plan.code} checked={selectedPlan === plan.code} onChange={() => setSelectedPlan(plan.code)} />
                   <div className="plan-name">{plan.duration_months === 12 ? 'Mwaka' : 'Muhula'}</div>
                   <div className="plan-price">{formatMoney(plan.amount_tzs)}</div>
@@ -110,27 +143,67 @@ export default function Payments() {
                 </label>
               ))}
             </div>
-
-            <div style={{ marginTop: 20 }}>
-              <label className="payment-phone-label">
-                Namba ya simu ya malipo
-                <input style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
-              </label>
+            <div className="payment-phone-label">
+              <label htmlFor="payment-phone">Namba ya simu ya malipo</label>
+              <input id="payment-phone" style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
             </div>
-
-            <button type="submit" className="payment-submit" style={{ ...styles.button, marginTop: 18 }} disabled={submitting || !selectedPlan || !phone.trim()}>
+            <button type="submit" className="payment-submit" disabled={submitting || !selectedPlan || !phone.trim()}>
               {submitting ? 'Inatuma ombi…' : 'LIPA SALAMA'}
             </button>
           </form>
         )}
-        {message && <p role="status" style={{ marginTop: 14, color: '#16a34a', fontWeight: 700 }}>{message}</p>}
-        {error && <p role="alert" style={{ marginTop: 14, color: '#ef4444', fontWeight: 700 }}>{error}</p>}
-        <div className="payment-note" style={{ marginTop: 16 }}>
+        {message && <p role="status" className="payment-success">{message}</p>}
+        {error && <p role="alert" className="payment-error">{error}</p>}
+        <div className="payment-note">
           <span aria-hidden="true">🔒</span>
-          <span>Malipo yanathibitishwa baada ya taarifa salama kutoka kwa mtoa huduma wa malipo. Subscription huongezwa baada ya uthibitisho.</span>
+          <span>Malipo yanathibitishwa na Dvary Pay. Subscription huongezwa tu baada ya webhook kuthibitisha malipo.</span>
         </div>
       </section>
+
+      <section className="payment-history">
+        <div className="payment-history-heading">
+          <div><h2>Historia ya malipo</h2><p>Oda na miamala iliyohifadhiwa kwenye mfumo.</p></div>
+          <span>{history.length} rekodi</span>
+        </div>
+        {loading && <p style={styles.muted}>Inapakia historia…</p>}
+        {!loading && history.length === 0 && <p className="payment-muted">Bado hakuna rekodi za malipo.</p>}
+        {history.map(order => (
+          <article className="payment-history-item" key={order.id}>
+            <div className="payment-history-main">
+              <strong>{order.plan_code}</strong>
+              <span>{formatMoney(order.amount_tzs)} · {new Date(order.created_at).toLocaleString('sw-TZ')}</span>
+              <small>Rejea: {order.order_reference}</small>
+            </div>
+            <div className="payment-history-actions">
+              <span className={`payment-order-status status-${order.status}`}>{order.status === 'paid' ? 'Imelipwa' : order.status === 'pending' || order.status === 'created' ? 'Inasubiri' : order.status === 'failed' ? 'Imeshindwa' : order.status}</span>
+              {order.status === 'paid' && <button type="button" onClick={() => setReceipt(order)}>Risiti</button>}
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {receipt && (
+        <div className="payment-receipt-overlay" role="dialog" aria-modal="true" aria-label="Risiti ya malipo">
+          <article className="payment-receipt">
+            <div className="receipt-brand">MWISECO TEACHER</div>
+            <h2>Risiti ya Malipo</h2>
+            <p className="receipt-paid">MALIPO YAMETHIBITISHWA</p>
+            <dl>
+              <div><dt>Kiasi</dt><dd>{formatMoney(receipt.amount_tzs)}</dd></div>
+              <div><dt>Kifurushi</dt><dd>{receipt.plan_code}</dd></div>
+              <div><dt>Namba ya risiti</dt><dd>{receipt.order_reference}</dd></div>
+              <div><dt>Tarehe</dt><dd>{receipt.paid_at ? new Date(receipt.paid_at).toLocaleString('sw-TZ') : '—'}</dd></div>
+              <div><dt>Mtoa huduma</dt><dd>{receipt.provider || 'Dvary Pay'}</dd></div>
+              <div><dt>Hali</dt><dd>Imelipwa</dd></div>
+            </dl>
+            <div className="receipt-actions">
+              <button type="button" onClick={() => window.print()}>Chapisha / Hifadhi PDF</button>
+              <button type="button" className="receipt-close" onClick={() => setReceipt(null)}>Funga</button>
+            </div>
+          </article>
+        </div>
+      )}
     </section>
   )
-
+}
 }
