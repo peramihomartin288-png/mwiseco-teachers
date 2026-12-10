@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Sidebar from './Sidebar.jsx'
 import { teacherApi } from '../services/teacherApi.js'
 import { supabase } from '../lib/supabase.js'
@@ -14,6 +14,8 @@ export default function Layout({ teacher, token, onLogout }) {
   const [data, setData] = useState({ requests: [], notifications: [] })
   const [loading, setLoading] = useState(true)
   const { activeTheme, toggleTheme } = useTheme()
+  const location = useLocation()
+  const navigate = useNavigate()
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -35,6 +37,12 @@ export default function Layout({ teacher, token, onLogout }) {
   }, [currentTeacher?.image_url])
 
   useEffect(() => { refresh() }, [refresh])
+
+  // Usajili ukiisha, ruhusu dashibodi na ukurasa wa malipo pekee.
+  useEffect(() => {
+    if (loading || data?.subscription_active !== false) return
+    if (!['/dashboard', '/malipo'].includes(location.pathname)) navigate('/dashboard', { replace: true })
+  }, [loading, data?.subscription_active, location.pathname, navigate])
 
   // Refresh notification data as soon as the server broadcasts a new inbox event.
   useEffect(() => {
@@ -93,7 +101,7 @@ export default function Layout({ teacher, token, onLogout }) {
 
   return (
     <div className="app-layout">
-      <Sidebar isOpen={isSidebarOpen} closeSidebar={() => setIsSidebarOpen(false)} onLogout={onLogout} teacher={currentTeacher} />
+      <Sidebar isOpen={isSidebarOpen} closeSidebar={() => setIsSidebarOpen(false)} onLogout={onLogout} teacher={currentTeacher} subscriptionActive={data?.subscription_active !== false} />
 
       <div className="main-wrapper">
         <header className="topbar">
