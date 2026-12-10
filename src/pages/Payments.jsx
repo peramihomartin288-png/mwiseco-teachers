@@ -20,7 +20,6 @@ export default function Payments() {
   const [recipient, setRecipient] = useState('Martin Isaya Peramiho')
   const [selectedPlan, setSelectedPlan] = useState('')
   const [phone, setPhone] = useState('')
-  const [provider, setProvider] = useState('Airtel')
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -76,9 +75,12 @@ export default function Payments() {
         action: 'create_order',
         plan_code: selectedPlan,
         payer_phone: phone,
-        provider,
       })
-      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo kwenye simu yako.')
+      if (result.checkout_url) {
+        window.location.assign(result.checkout_url)
+        return
+      }
+      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo kwenye checkout ya Dvary Pay.')
       await refresh()
     } catch (err) {
       setError(err.message || 'Imeshindikana kuanzisha malipo.')
@@ -134,26 +136,16 @@ export default function Payments() {
                 Namba yako ya simu ya kulipia
                 <input style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
               </label>
-              <label style={{ display: 'grid', gap: 7, fontSize: 13, fontWeight: 700 }}>
-                Mtandao wa malipo
-                <select style={styles.input} value={provider} onChange={e => setProvider(e.target.value)}>
-                  <option value="Airtel">Airtel Money</option>
-                  <option value="Tigo">Tigo Pesa</option>
-                  <option value="Halopesa">HaloPesa</option>
-                  <option value="Azampesa">AzamPesa</option>
-                  <option value="Mpesa">M-Pesa</option>
-                </select>
-              </label>
             </div>
 
             <button type="submit" style={{ ...styles.button, marginTop: 18, width: '100%' }} disabled={submitting || !selectedPlan || !phone.trim()}>
-              {submitting ? 'Inatuma ombi…' : 'Lipa sasa kupitia AzamPay'}
+              {submitting ? 'Inatuma ombi…' : 'Endelea kulipa kupitia Dvary Pay'}
             </button>
           </form>
         )}
         {message && <p role="status" style={{ marginTop: 14, color: '#16a34a', fontWeight: 700 }}>{message}</p>}
         {error && <p role="alert" style={{ marginTop: 14, color: '#ef4444', fontWeight: 700 }}>{error}</p>}
-        <p style={{ ...styles.muted, fontSize: 11, marginTop: 16 }}>Malipo yataanzishwa kwa simu uliyoingiza. Subscription huongezwa baada ya uthibitisho kutoka AzamPay.</p>
+        <p style={{ ...styles.muted, fontSize: 11, marginTop: 16 }}>Malipo yataanzishwa kwa simu uliyoingiza. Subscription huongezwa baada ya Dvary Pay kuthibitisha malipo kupitia webhook salama.</p>
       </div>
     </section>
   )
