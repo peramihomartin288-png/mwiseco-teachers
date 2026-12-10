@@ -74,86 +74,63 @@ export default function Payments() {
   useEffect(() => { refresh() }, [refresh])
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+    return (
+    <section className="payment-page" style={{ color: 'var(--text-primary, #e5e7eb)' }}>
+      <header className="payment-hero">
+        <div className="eyebrow">MWISECO TEACHER · AKAUNTI</div>
+        <h1>Malipo ya Akaunti</h1>
+        <p>Chagua kifurushi chako na ulipie huduma ya MWISECO Teacher kwa njia salama.</p>
+      </header>
 
-  async function startPayment(event) {
-    event.preventDefault()
-    setSubmitting(true)
-    setError('')
-    setMessage('')
-    try {
-      const result = await invokePayment({
-        action: 'create_order',
-        plan_code: selectedPlan,
-        payer_phone: phone,
-      })
-      if (result.checkout_url) {
-        window.location.assign(result.checkout_url)
-        return
-      }
-      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo kwenye checkout ya Dvary Pay.')
-      await refresh()
-    } catch (err) {
-      setError(err.message || 'Imeshindikana kuanzisha malipo.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const active = status?.active && status?.subscription
-
-  return (
-    <section style={styles.page}>
-      <div style={{ marginBottom: 22 }}>
-        <p style={{ ...styles.muted, fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: 'uppercase' }}>MWISECO TEACHER</p>
-        <h1 style={{ margin: '6px 0', fontSize: 28, fontWeight: 850 }}>Malipo ya Akaunti</h1>
-        <p style={styles.muted}>Chagua kifurushi na uendelee na malipo yako kwa usalama.</p>
-      </div>
-
-      <div style={{ ...styles.panel, marginBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ ...styles.muted, fontSize: 12 }}>Hali ya subscription</div>
-          <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
-          {active && <div style={{ ...styles.muted, fontSize: 13, marginTop: 5 }}>Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
-          {active && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(34,197,94,.10)', color: '#16a34a', fontWeight: 800, fontSize: 14 }}>Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
-          {!active && <div style={{ ...styles.muted, fontSize: 13, marginTop: 5 }}>Lipa kifurushi ili huduma yako iwe hai.</div>}
+      <section className="payment-status" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <div className="status-label">Hali ya subscription</div>
+            <div className="status-value">{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
+            {active && <div style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: 12, marginTop: 6 }}>Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
+            {active && <div style={{ marginTop: 11, padding: '11px 13px', borderRadius: 12, background: 'rgba(34,197,94,.10)', color: '#16a34a', fontWeight: 800, fontSize: 13 }}>Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
+            {!active && <div style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: 12, marginTop: 6 }}>Lipa kifurushi ili huduma yako iwe hai.</div>}
+          </div>
+          <button type="button" className="payment-refresh" style={{ ...styles.button, background: '#334155' }} onClick={refresh} disabled={loading}>Angalia hali</button>
         </div>
-        <button type="button" style={{ ...styles.button, background: '#334155' }} onClick={refresh} disabled={loading}>Angalia hali</button>
-      </div>
+      </section>
 
-      <div style={{ ...styles.panel }}>
-        <h2 style={{ margin: '0 0 14px', fontSize: 19, fontWeight: 800 }}>Chagua kifurushi</h2>
+      <section className="payment-plans">
+        <h2 style={{ margin: '0 0 16px', fontWeight: 850 }}>Chagua kifurushi</h2>
         {loading && <p style={styles.muted}>Inapakia vifurushi…</p>}
         {!loading && (
           <form onSubmit={startPayment}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))', gap: 12 }}>
               {plans.map(plan => (
-                <label key={plan.code} style={{ display: 'block', cursor: 'pointer', border: selectedPlan === plan.code ? '2px solid #3b82f6' : '1px solid var(--border, #475569)', borderRadius: 14, padding: 15 }}>
+                <label key={plan.code} className="payment-plan">
                   <input type="radio" name="plan" value={plan.code} checked={selectedPlan === plan.code} onChange={() => setSelectedPlan(plan.code)} />
-                  <div style={{ marginTop: 9, fontWeight: 750 }}>{plan.duration_months === 12 ? 'Mwaka' : 'Muhula'}</div>
-                  <div style={{ fontSize: 25, fontWeight: 900, marginTop: 4 }}>{formatMoney(plan.amount_tzs)}</div>
-                  <div style={{ ...styles.muted, fontSize: 12 }}>{plan.duration_months} miezi</div>
+                  <div className="plan-name">{plan.duration_months === 12 ? 'Mwaka' : 'Muhula'}</div>
+                  <div className="plan-price">{formatMoney(plan.amount_tzs)}</div>
+                  <div className="plan-duration">{plan.duration_months} miezi</div>
                 </label>
               ))}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12, marginTop: 20 }}>
-              <label style={{ display: 'grid', gap: 7, fontSize: 13, fontWeight: 700 }}>
+            <div style={{ marginTop: 20 }}>
+              <label className="payment-phone-label">
                 Namba ya simu ya malipo
                 <input style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
               </label>
             </div>
 
-            <button type="submit" style={{ ...styles.button, marginTop: 18, width: '100%' }} disabled={submitting || !selectedPlan || !phone.trim()}>
+            <button type="submit" className="payment-submit" style={{ ...styles.button, marginTop: 18 }} disabled={submitting || !selectedPlan || !phone.trim()}>
               {submitting ? 'Inatuma ombi…' : 'LIPA SALAMA'}
             </button>
           </form>
         )}
         {message && <p role="status" style={{ marginTop: 14, color: '#16a34a', fontWeight: 700 }}>{message}</p>}
         {error && <p role="alert" style={{ marginTop: 14, color: '#ef4444', fontWeight: 700 }}>{error}</p>}
-        <p style={{ ...styles.muted, fontSize: 11, marginTop: 16 }}>Malipo yanathibitishwa moja kwa moja baada ya taarifa salama kutoka kwa mtoa huduma wa malipo.</p>
-      </div>
+        <div className="payment-note" style={{ marginTop: 16 }}>
+          <span aria-hidden="true">🔒</span>
+          <span>Malipo yanathibitishwa baada ya taarifa salama kutoka kwa mtoa huduma wa malipo. Subscription huongezwa baada ya uthibitisho.</span>
+        </div>
+      </section>
     </section>
   )
+
 }
