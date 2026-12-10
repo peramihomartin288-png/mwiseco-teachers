@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import logoImg from '../assets/logo.png'
 import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
-export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
+export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subscriptionActive = true }) {
   const navItems = [
     { path: '/dashboard', label: 'Dashibodi', icon: '▦', group: 'KITUO KIKUU' },
     { path: '/maombi', label: 'Smart Markbook', icon: '▤', group: 'KITUO KIKUU' },
@@ -16,8 +16,9 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
     { path: '/settings', label: 'Settings', icon: '⚙', group: 'AKAUNTI' },
   ]
   if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '▧', group: 'KITUO KIKUU' })
+  const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
   const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
-  const groups = [...new Set(navItems.map(item => item.group))]
+  const groups = [...new Set(visibleNavItems.map(item => item.group))]
 
   return (
     <>
@@ -33,7 +34,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher }) {
           {groups.map(group => (
             <section className="sidebar-nav-group" key={group}>
               <div className="sidebar-section-label">{group}</div>
-              {navItems.filter(item => item.group === group).map(item => (
+              {visibleNavItems.filter(item => item.group === group).map(item => (
                 <NavLink key={item.path} to={item.path} end={item.path === '/dashboard'} className={({ isActive }) => 'nav-item ' + (isActive ? 'active' : '')} onClick={closeSidebar}>
                   <span className="nav-icon" aria-hidden="true">{item.icon}</span><span className="nav-label">{item.label}</span><span className="nav-active-indicator"></span>
                 </NavLink>
