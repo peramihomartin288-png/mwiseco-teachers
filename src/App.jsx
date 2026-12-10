@@ -152,6 +152,9 @@ export default function App() {
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
     rememberTeacherIdentity(result.teacher)
     await new Promise(resolve => window.setTimeout(resolve, 450))
+    // Always show the welcome gateway after a successful PIN login, even if the
+    // browser was left on /dashboard when the previous session expired.
+    window.history.replaceState(null, '', '/')
     setSession(next)
   }
 
