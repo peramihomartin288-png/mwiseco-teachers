@@ -198,6 +198,7 @@ export default function Payments() {
               <div><dt>Mtoa huduma</dt><dd>{receipt.provider || 'Dvary Pay'}</dd></div>
               <div><dt>Hali</dt><dd>Imelipwa</dd></div>
             </dl>
+            <p className="receipt-disclaimer">Huu ni uthibitisho wa malipo uliohifadhiwa ndani ya MWISECO Teacher. Kwa risiti rasmi ya mtoa huduma, tumia kumbukumbu ya muamala ya Dvary Pay.</p>
             <div className="receipt-actions">
               <button type="button" onClick={() => window.print()}>Chapisha / Hifadhi PDF</button>
               <button type="button" className="receipt-close" onClick={() => setReceipt(null)}>Funga</button>
