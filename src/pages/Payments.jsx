@@ -55,9 +55,11 @@ export default function Payments() {
     return data
   }, [token])
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setError('')
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setError('')
+    }
     try {
       const [planData, statusData, historyData] = await Promise.all([
         invokePayment({ action: 'plans', app: 'teacher' }),
@@ -71,7 +73,7 @@ export default function Payments() {
     } catch (err) {
       setError(err.message || 'Imeshindikana kupakia taarifa za malipo.')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [invokePayment])
 
@@ -80,6 +82,12 @@ export default function Payments() {
     const timer = window.setInterval(() => setClock(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (!status?.pending_order?.id) return
+    const timer = window.setInterval(() => { refresh(true) }, 8000)
+    return () => window.clearInterval(timer)
+  }, [status?.pending_order?.id, refresh])
 
   async function startPayment(event) {
     event.preventDefault()
@@ -145,8 +153,8 @@ export default function Payments() {
               <label htmlFor="payment-phone">Namba ya simu ya malipo</label>
               <input id="payment-phone" style={styles.input} value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="Mfano 07XXXXXXXX" required />
             </div>
-            <button type="submit" className="payment-submit" disabled={submitting || !selectedPlan || !phone.trim()}>
-              {submitting ? 'Inatuma ombi…' : 'LIPA SALAMA'}
+            <button type="submit" className="payment-submit" disabled={submitting || Boolean(status?.pending_order) || !selectedPlan || !phone.trim()}>
+              {submitting ? 'Inatuma ombi…' : status?.pending_order ? 'SUBIRI UTHIBITISHO' : 'LIPA SALAMA'}
             </button>
           </form>
         )}
@@ -192,6 +200,7 @@ export default function Payments() {
               <div><dt>Namba ya risiti</dt><dd>{receipt.order_reference}</dd></div>
               <div><dt>Tarehe</dt><dd>{receipt.paid_at ? new Date(receipt.paid_at).toLocaleString('sw-TZ') : '—'}</dd></div>
               <div><dt>Mtoa huduma</dt><dd>{receipt.provider || 'Dvary Pay'}</dd></div>
+              <div><dt>Transaction ID</dt><dd>{receipt.provider_transaction_id || '—'}</dd></div>
               <div><dt>Hali</dt><dd>Imelipwa</dd></div>
             </dl>
             <p className="receipt-disclaimer">Huu ni uthibitisho wa malipo uliohifadhiwa ndani ya MWISECO Teacher. Kwa risiti rasmi ya mtoa huduma, tumia kumbukumbu ya muamala ya Dvary Pay.</p>
