@@ -181,7 +181,7 @@ export default function Payments() {
               <small>Rejea: {order.order_reference}</small>
             </div>
             <div className="payment-history-actions">
-              <span className={`payment-order-status status-${order.status}`}>{order.status === 'paid' ? 'Imelipwa' : order.status === 'pending' || order.status === 'created' ? 'Inasubiri' : order.status === 'failed' ? 'Imeshindwa' : order.status}</span>
+              <span className={`payment-order-status status-${order.status}`}>{order.status === 'paid' ? 'Imelipwa' : order.status === 'pending' || order.status === 'created' ? 'Inasubiri' : order.status === 'failed' ? 'Imeshindwa' : order.status === 'cancelled' ? 'Imeghairiwa' : order.status === 'expired' ? 'Muda umeisha' : order.status}</span>
               {order.status === 'paid' && <button type="button" onClick={() => setReceipt(order)}>Risiti</button>}
             </div>
           </article>
