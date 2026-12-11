@@ -110,6 +110,7 @@ export default function Payments() {
   }
 
   const active = status?.active && status?.subscription
+  const isFreeTrial = status?.subscription?.plan_code === 'free_trial'
 
   return (
     <section className="payment-page" style={{ color: 'var(--text-primary, #e5e7eb)' }}>
@@ -123,18 +124,19 @@ export default function Payments() {
         <div className="payment-status-row">
           <div>
             <div className="status-label">Hali ya subscription</div>
-            <div className="status-value">{loading ? 'Inakagua…' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
+            <div className="status-value">{loading ? 'Inakagua…' : isFreeTrial ? 'Free Trial inaendelea' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
             {active && <div className="payment-muted">Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
             {active && <div className="payment-countdown">Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
             {active && (new Date(status.subscription.ends_at).getTime() - clock) <= 7 * 86400000 && <div className="payment-expiry-warning" role="status">Subscription yako inakaribia kuisha. Fanya upya malipo kabla muda haujaisha.</div>}
             {status?.pending_order && <div className="payment-pending-notice" role="status">Una malipo yanayosubiri uthibitisho. Hali itaendelea kusasishwa baada ya Dvary Pay kutuma uthibitisho.</div>}
-            {!active && !status?.pending_order && <div className="payment-muted">Lipa kifurushi ili huduma yako iwe hai.</div>}
+            {isFreeTrial && <div className="payment-muted">Akaunti yako inatumia Free Trial bila malipo hadi 05/07/2027. Malipo yataanza tarehe 06/07/2027.</div>}
+            {!active && !status?.pending_order && !isFreeTrial && <div className="payment-muted">Lipa kifurushi ili huduma yako iwe hai.</div>}
           </div>
           <button type="button" className="payment-refresh" onClick={refresh} disabled={loading}>Angalia hali</button>
         </div>
       </section>
 
-      <section className="payment-plans">
+      {!isFreeTrial && <section className="payment-plans">
         <h2>Chagua kifurushi</h2>
         {loading && <p style={styles.muted}>Inapakia vifurushi…</p>}
         {!loading && (
@@ -160,7 +162,7 @@ export default function Payments() {
         )}
         {message && <p role="status" className="payment-success">{message}</p>}
         {error && <p role="alert" className="payment-error">{error}</p>}
-      </section>
+      </section>}
 
       <section className="payment-history">
         <div className="payment-history-heading">
