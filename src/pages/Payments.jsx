@@ -111,6 +111,14 @@ export default function Payments() {
 
   const active = status?.active && status?.subscription
   const isFreeTrial = status?.subscription?.plan_code === 'free_trial'
+  const activePlan = plans.find(plan => plan.code === status?.subscription?.plan_code)
+  const subscriptionLabel = isFreeTrial
+    ? 'Free Trial'
+    : activePlan
+      ? (Number(activePlan.duration_months) === 12 ? 'Kifurushi cha Mwaka' : Number(activePlan.duration_months) === 6 ? 'Kifurushi cha Muhula' : (activePlan.display_name || 'Kifurushi hai'))
+      : status?.subscription?.plan_code
+        ? String(status.subscription.plan_code).replace(/[_-]+/g, ' ')
+        : ''
 
   return (
     <section className="payment-page" style={{ color: 'var(--text-primary, #e5e7eb)' }}>
@@ -124,8 +132,8 @@ export default function Payments() {
         <div className="payment-status-row">
           <div>
             <div className="status-label">Hali ya subscription</div>
-            <div className="status-value">{loading ? 'Inakagua…' : isFreeTrial ? 'Free Trial inaendelea' : active ? 'Subscription hai' : 'Subscription haijathibitishwa kuwa hai'}</div>
-            {active && <div className="payment-muted">Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
+            <div className="status-value">{loading ? 'Inakagua…' : active ? (isFreeTrial ? 'Free Trial inaendelea' : subscriptionLabel) : 'Subscription haijathibitishwa kuwa hai'}</div>
+            {active && <div className="payment-muted">Aina: {subscriptionLabel} · Inaisha: {new Date(status.subscription.ends_at).toLocaleDateString('sw-TZ')}</div>}
             {active && <div className="payment-countdown">Muda uliobaki: {formatRemaining(status.subscription.ends_at, clock)}</div>}
             {active && (new Date(status.subscription.ends_at).getTime() - clock) <= 7 * 86400000 && <div className="payment-expiry-warning" role="status">Subscription yako inakaribia kuisha. Fanya upya malipo kabla muda haujaisha.</div>}
             {status?.pending_order && <div className="payment-pending-notice" role="status">Una malipo yanayosubiri uthibitisho. Hali itaendelea kusasishwa baada ya Dvary Pay kutuma uthibitisho.</div>}
