@@ -100,7 +100,7 @@ export default function Payments() {
         plan_code: selectedPlan,
         payer_phone: phone,
       })
-      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo ya Dvary kwenye simu yako; akaunti itafunguliwa baada ya uthibitisho.')
+      setMessage(result.message || 'Tafadhali weka PIN uliyotumiwa kwenye simu yako ili kuthibitisha malipo. Akaunti yako itafunguliwa baada ya Dvary kuthibitisha malipo.')
       await refresh()
     } catch (err) {
       setError(err.message || 'Imeshindikana kuanzisha malipo.')
@@ -160,10 +160,6 @@ export default function Payments() {
         )}
         {message && <p role="status" className="payment-success">{message}</p>}
         {error && <p role="alert" className="payment-error">{error}</p>}
-        <div className="payment-note">
-          <span aria-hidden="true">🔒</span>
-          <span>Dvary Direct USSD Push hutuma ombi la uthibitisho kwenye simu. Subscription huongezwa tu baada ya webhook kuthibitisha malipo.</span>
-        </div>
       </section>
 
       <section className="payment-history">
