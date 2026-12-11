@@ -92,11 +92,7 @@ export default function Payments() {
         plan_code: selectedPlan,
         payer_phone: phone,
       })
-      if (result.checkout_url) {
-        window.location.assign(result.checkout_url)
-        return
-      }
-      setMessage(result.message || 'Ombi limetumwa. Fuata maelekezo kwenye checkout ya Dvary Pay.')
+      setMessage(result.message || 'Ombi la Direct USSD Push limepokelewa. Subiri uthibitisho wa Dvary Pay.')
       await refresh()
     } catch (err) {
       setError(err.message || 'Imeshindikana kuanzisha malipo.')
@@ -112,7 +108,7 @@ export default function Payments() {
       <header className="payment-hero">
         <div className="eyebrow">MWISECO TEACHER · AKAUNTI</div>
         <h1>Malipo ya Akaunti</h1>
-        <p>Chagua kifurushi chako na ulipie huduma ya MWISECO Teacher kwa njia salama.</p>
+        <p>Chagua kifurushi na utume ombi la malipo moja kwa moja kwenye namba yako ya simu.</p>
       </header>
 
       <section className="payment-status">
@@ -158,7 +154,7 @@ export default function Payments() {
         {error && <p role="alert" className="payment-error">{error}</p>}
         <div className="payment-note">
           <span aria-hidden="true">🔒</span>
-          <span>Malipo yanathibitishwa na Dvary Pay. Subscription huongezwa tu baada ya webhook kuthibitisha malipo.</span>
+          <span>Dvary Direct USSD Push hutuma ombi la uthibitisho kwenye simu. Subscription huongezwa tu baada ya webhook kuthibitisha malipo.</span>
         </div>
       </section>
 
